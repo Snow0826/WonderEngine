@@ -55,7 +55,7 @@
     <ClCompile Include="engine\Source\Utilities\Logger.cpp" />
     <ClCompile Include="engine\Source\Utilities\StringConverter.cpp" />
     <ClCompile Include="engine\Source\Rendering\DebugRenderer\FrustumRenderer.cpp" />
-    <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
+    <ClCompile Include="game\Source\Scene\GameScene.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="engine\Source\Asset\Mesh.cpp" />
     <ClCompile Include="engine\Source\Physics\RigidBody.cpp" />
@@ -94,6 +94,8 @@
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\RadialBlurEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\DissolveEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\NoiseEffect.cpp" />
+    <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
+    <ClCompile Include="game\Source\Scene\TestScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Scene\SoundHandle.h" />
@@ -158,7 +160,7 @@
     <ClInclude Include="engine\Include\Utilities\StringConverter.h" />
     <ClInclude Include="engine\Include\Asset\Mesh.h" />
     <ClInclude Include="engine\Include\Rendering\DebugRenderer\FrustumRenderer.h" />
-    <ClInclude Include="game\Include\Scene\SampleScene.h" />
+    <ClInclude Include="game\Include\Scene\GameScene.h" />
     <ClInclude Include="engine\Include\Physics\RigidBody.h" />
     <ClInclude Include="engine\Include\Rendering\DebugRenderer\SphereRenderer.h" />
     <ClInclude Include="game\Include\Model\SkyboxFactory.h" />
@@ -201,6 +203,8 @@
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\RadialBlurEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\DissolveEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\NoiseEffect.h" />
+    <ClInclude Include="game\Include\Scene\SampleScene.h" />
+    <ClInclude Include="game\Include\Scene\TestScene.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

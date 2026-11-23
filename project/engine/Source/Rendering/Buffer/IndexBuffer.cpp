@@ -2,6 +2,12 @@
 #include "Resource.h"
 #include "Device.h"
 
+IndexBuffer::~IndexBuffer() {
+	if (resource_) {
+		resource_->Unmap();
+	}
+}
+
 void IndexBuffer::Initialize(Device *device, size_t indices) {
 	// デバイスのnullチェック
 	assert(device);

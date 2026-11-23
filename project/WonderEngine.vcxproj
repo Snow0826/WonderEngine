@@ -226,7 +226,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="engine\Source\Utilities\StringConverter.cpp" />
     <ClCompile Include="engine\Source\Rendering\DebugRenderer\FrustumRenderer.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\FullScreenEffect.cpp" />
-    <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
+    <ClCompile Include="game\Source\Scene\GameScene.cpp" />
     <ClCompile Include="engine\Source\Component\InstanceAllocator.cpp" />
     <ClCompile Include="engine\Source\Utilities\GPUTimer.cpp" />
     <ClCompile Include="game\Source\Model\GroundFactory.cpp" />
@@ -256,6 +256,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\VignetteEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\NoiseEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\RadialBlurEffect.cpp" />
+    <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
+    <ClCompile Include="game\Source\Scene\TestScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\DepthBasedOutlineEffect.h" />
@@ -339,7 +341,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\Include\Rendering\DebugRenderer\FrustumRenderer.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\FullScreenEffect.h" />
     <ClInclude Include="game\Include\Model\Player.h" />
-    <ClInclude Include="game\Include\Scene\SampleScene.h" />
+    <ClInclude Include="game\Include\Scene\GameScene.h" />
     <ClInclude Include="engine\Include\Physics\RigidBody.h" />
     <ClInclude Include="engine\Include\Rendering\DebugRenderer\SphereRenderer.h" />
     <ClInclude Include="game\Include\Model\SkyboxFactory.h" />
@@ -363,6 +365,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\LuminanceBasedOutlineEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\NoiseEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\RadialBlurEffect.h" />
+    <ClInclude Include="game\Include\Scene\SampleScene.h" />
+    <ClInclude Include="game\Include\Scene\TestScene.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="externals\DirectXTex\DirectXTex_Desktop_2022_Win10.vcxproj">

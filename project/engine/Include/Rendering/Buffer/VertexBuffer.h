@@ -15,6 +15,9 @@ class Resource;
 /// @brief 頂点バッファ
 class VertexBuffer final {
 public:
+	/// @brief デストラクタ
+	~VertexBuffer();
+
 	/// @brief 初期化
 	/// @param device デバイス
 	/// @param vertices 頂点数

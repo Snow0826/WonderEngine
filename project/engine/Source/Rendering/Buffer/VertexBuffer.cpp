@@ -2,6 +2,12 @@
 #include "Resource.h"
 #include "Device.h"
 
+VertexBuffer::~VertexBuffer() {
+	if (resource_) {
+		resource_->Unmap();
+	}
+}
+
 void VertexBuffer::Initialize(Device *device, size_t vertices, VertexBufferType type) {
 	// デバイスのnullチェック
 	assert(device);

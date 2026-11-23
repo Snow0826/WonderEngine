@@ -293,6 +293,9 @@ public:
 	/// @brief デストラクタ
 	~World();
 
+	/// @brief 初期化
+	void Initialize();
+
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
 	void Update(float deltaTime);

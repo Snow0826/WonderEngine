@@ -1,5 +1,5 @@
 #include "SceneManager.h"
-#include "SampleScene.h"
+#include "GameScene.h"
 #include "Renderer.h"
 #include "World.h"
 #include "Audio.h"
@@ -85,7 +85,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	Logger::Log(*logStream_, "Created World: " + std::to_string(timer.GetMs()) + " ms\n");
 
 	// 現在のシーンの初期化
-	currentScene_ = new SampleScene;
+	currentScene_ = new GameScene;
 	currentScene_->Initialize(this);
 }
 

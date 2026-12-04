@@ -28,4 +28,13 @@ void main(uint3 DTid : SV_DispatchThreadID)
     uint localIndex;
     InterlockedAdd(gIndirectCommandStates[meshIndex].currentOffset, 1, localIndex);
     gProcessedInstanceIndices[gIndirectCommandStates[meshIndex].instanceOffset + localIndex] = objectState.instanceIndex;
+    
+    if (objectState.hasSubObject)
+    {
+        uint subMeshIndex = objectState.subObjectState.meshIndex;
+        for (uint i = 0; i < objectState.subObjectState.instanceCount; i++)
+        {
+            gProcessedInstanceIndices[gIndirectCommandStates[subMeshIndex].instanceOffset + i] = objectState.subObjectState.instanceOffset + i;
+        }
+    }
 }

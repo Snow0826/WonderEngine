@@ -81,13 +81,19 @@ float3 ApplyLightCommon(float3 lightDirection, VertexShaderOutput input, float4 
 
 PixelShaderOutput main(VertexShaderOutput input)
 {
+    uint instanceIndex = input.instanceIndex;
+    if (gMaterial[instanceIndex].color.a == 0.0f)
+    {
+        discard;
+    }
+    
     PixelShaderOutput output;
     float2 texcoord = input.texcoord;
-    uint instanceIndex = input.instanceIndex;
     if (gMaterial[instanceIndex].enableFlipV != 0)
     {
         texcoord.y = 1.0f - texcoord.y; // Flip the y-coordinate for texture sampling
     }
+    
     float4 transformedUV = mul(float4(texcoord, 0.0f, 1.0f), gMaterial[instanceIndex].uvTransform);
     float4 textureColor;
     if (gTextureData[instanceIndex].enableMipmaps != 0)
@@ -99,10 +105,15 @@ PixelShaderOutput main(VertexShaderOutput input)
         textureColor = gTextures[gTextureData[instanceIndex].textureHandle].Sample(gSamplerMip0, transformedUV.xy);
     }
     
+    output.color.a = gMaterial[instanceIndex].color.a * textureColor.a;
+    if (output.color.a == 0.0f)
+    {
+        discard;
+    }
+    
     if (gMaterial[instanceIndex].enableLighting != 0)
     {
         output.color.rgb = ApplyLightCommon(gDirectionalLight.direction, input, textureColor) * gDirectionalLight.color.rgb * gDirectionalLight.intensity;
-        output.color.a = gMaterial[instanceIndex].color.a * textureColor.a;
         
         for (uint i = 0; i < gPointLightCount; ++i)
         {
@@ -132,12 +143,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     }
     else
     {
-        output.color = gMaterial[instanceIndex].color * textureColor;
-    }
-    
-    if (output.color.a == 0.0f)
-    {
-        discard;
+        output.color.rgb = gMaterial[instanceIndex].color.rgb * textureColor.rgb;
     }
     
     return output;

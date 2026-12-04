@@ -1,5 +1,6 @@
 #pragma once
 #include "BaseScene.h"
+#include <queue>
 
 class Player;
 class CameraController;

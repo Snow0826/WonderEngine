@@ -4,7 +4,7 @@
 #include "Camera.h"
 #include "Transform.h"
 
-Frustum MakeFrustum(const ViewProjectionData &viewProjection) {
+Frustum MakeFrustum(const PerViewData &viewProjection) {
 	Frustum frustumData;
 	Matrix4x4 viewProjectionMatrix = viewProjection.view * viewProjection.projection;
 	Matrix4x4 transposedVPMatrix = viewProjectionMatrix.transpose();
@@ -42,10 +42,10 @@ void FrustumRenderSystem::Update() {
 #ifdef DRAW_LINE
 	registry_->ForEach<Camera, QuaternionTransform, MainCamera, FrustumRenderer>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform, MainCamera *cullingCamera, FrustumRenderer *frustumRenderer) {
 		// ビュー行列とプロジェクション行列の計算
-		ViewProjectionData viewProjection = MakeViewProjection(*camera, *transform);
+		PerViewData perViewData = MakePerView(*camera, *transform);
 
 		// 視錐台の平面と頂点の計算
-		Frustum frustum = MakeFrustum(viewProjection);
+		Frustum frustum = MakeFrustum(perViewData);
 
 		// 視錐台のラインの更新
 		for (int i = 0; i < kMaxLineCount; ++i) {

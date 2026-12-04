@@ -421,3 +421,11 @@ Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, f
 	result.m[3][2] = minDepth;
 	return result;
 }
+
+Matrix4x4 MakeBillboardMatrix(const Matrix4x4 &worldMatrix) {
+	Matrix4x4 result = worldMatrix;
+	result.m[3][0] = 0.0f;
+	result.m[3][1] = 0.0f;
+	result.m[3][2] = 0.0f;
+	return result;
+}

@@ -6,11 +6,12 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-ViewProjectionData MakeViewProjection(const Camera &camera, const QuaternionTransform &transform) {
-	ViewProjectionData viewProjection;
-	viewProjection.view = transform.worldMatrix.inverse();
-	viewProjection.projection = MakePerspectiveFovMatrix(camera.fovY, camera.aspectRatio, camera.nearZ, camera.farZ);
-	return viewProjection;
+PerViewData MakePerView(const Camera &camera, const QuaternionTransform &transform) {
+	PerViewData perViewData;
+	perViewData.view = transform.worldMatrix.inverse();
+	perViewData.projection = MakePerspectiveFovMatrix(camera.fovY, camera.aspectRatio, camera.nearZ, camera.farZ);
+	perViewData.billboard = MakeBillboardMatrix(transform.worldMatrix);
+	return perViewData;
 }
 
 void CameraSystem::SwitchRenderingCamera(uint32_t cameraEntity) {

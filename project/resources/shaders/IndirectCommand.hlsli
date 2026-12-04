@@ -29,11 +29,20 @@ struct IndirectCommand
     DrawIndexedArguments drawIndexedArguments;
 };
 
+struct SubObjectState
+{
+    uint meshIndex;
+    uint instanceOffset;
+    uint instanceCount;
+};
+
 struct ObjectState
 {
     uint visible;
     uint meshIndex;
     uint instanceIndex;
+    uint hasSubObject;
+    SubObjectState subObjectState;
 };
 
 struct IndirectCommandState

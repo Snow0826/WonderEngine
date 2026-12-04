@@ -8,6 +8,9 @@ class Resource;
 /// @brief インデックスバッファ
 class IndexBuffer final {
 public:
+	/// @brief デストラクタ
+	~IndexBuffer();
+
 	/// @brief 初期化
 	/// @param device デバイス
 	/// @param indices インデックス数

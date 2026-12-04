@@ -578,6 +578,17 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 
 World::~World() = default;
 
+void World::Initialize() {
+	meshCounter_ = 0;
+	cullingConstantsData_.objectCount = 0;
+	ZeroMemory(instanceData_, sizeof(TransformationMatrix) * kMaxObject);
+	ZeroMemory(materialData_, sizeof(MaterialData) * kMaxObject);
+	ZeroMemory(textureData_, sizeof(TextureData) * kMaxObject);
+	ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
+	ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
+	ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
+}
+
 void World::Update(float deltaTime) {
 	TransferDirectionalLight();
 	TransferPointLight();
@@ -634,12 +645,9 @@ void World::Edit() {
 
 	if (ImGui::Checkbox("Culling", &isCulling_)) {
 		if (isCulling_) {
-			registry_->AddComponentToAll<UseCulling, Model>();
-			registry_->AddComponentToAll<UseCulling, Primitive>();
-			registry_->AddComponentToAll<DirtyTransform, Model>();
-			registry_->AddComponentToAll<DirtyTransform, Primitive>();
-			registry_->AddComponentToAll<DirtyRelationshipTransform, Model>();
-			registry_->AddComponentToAll<DirtyRelationshipTransform, Primitive>();
+			registry_->AddComponentToAll<UseCulling, InstanceHandle>();
+			registry_->AddComponentToAll<DirtyTransform, InstanceHandle>();
+			registry_->AddComponentToAll<DirtyTransformationMatrix, InstanceHandle>();
 		} else {
 			registry_->ClearComponent<UseCulling>();
 		}
@@ -797,7 +805,7 @@ void World::TransferCamera() {
 }
 
 void World::TransferWorldTransform() {
-	registry_->ForEach<InstanceHandle, DirtyTransform>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTransform *dirtyTransform) {
+	registry_->ForEach<InstanceHandle, DirtyTransformationMatrix>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTransformationMatrix *dirtyTransformationMatrix) {
 		TransformationMatrix transformationMatrix;
 		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
 		QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
@@ -851,6 +859,7 @@ void World::TransferIndirectCommandData() {
 		cullingConstantsData_.objectCount = 0;
 		ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
 		ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
+		ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
 		registry_->AddComponentToAll<DirtyIndirectCommandData, InstanceHandle>();
 	}
 
@@ -992,7 +1001,7 @@ void World::TransferSdSceneData() {
 
 void World::TransferSdSphereData() {
 	uint32_t sdSphereCounter = 0;
-	registry_->ForEach<SdSphereData, EulerTransform, DirtyTransform>([&](uint32_t entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, DirtyTransform *dirtyTransform) {
+	registry_->ForEach<SdSphereData, EulerTransform, DirtyTransformationMatrix>([&](uint32_t entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, DirtyTransformationMatrix *dirtyTransformationMatrix) {
 		sdSphereData->inverseWorld = eulerTransform->worldMatrix.inverse();
 		sdSphereData->scale = eulerTransform->scale.x;
 		sdSphereData_[sdSphereCounter] = *sdSphereData;
@@ -1002,7 +1011,7 @@ void World::TransferSdSphereData() {
 
 void World::TransferSdBoxData() {
 	uint32_t sdBoxCounter = 0;
-	registry_->ForEach<SdBoxData, EulerTransform, DirtyTransform>([&](uint32_t entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, DirtyTransform *dirtyTransform) {
+	registry_->ForEach<SdBoxData, EulerTransform, DirtyTransformationMatrix>([&](uint32_t entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, DirtyTransformationMatrix *dirtyTransformationMatrix) {
 		sdBoxData->inverseWorld = eulerTransform->worldMatrix.inverse();
 		sdBoxData->scale = eulerTransform->scale.x;
 		sdBoxData_[sdBoxCounter] = *sdBoxData;

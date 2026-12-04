@@ -75,8 +75,7 @@ void PrimitiveInspector::Draw([[maybe_unused]] uint32_t entity) {
 	if (ImGui::TreeNode("Primitive")) {
 		if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
 			if (ImGuiManager::Combo("Primitive", primitive->meshName, primitiveGenerator_->GetMeshNames())) {
-				TransformSystem transformSystem{ registry_ };
-				transformSystem.MarkDirty(entity);
+				registry_->AddComponent(entity, DirtyTransformationMatrix{});
 				registry_->AddComponent(entity, DirtyTextureData{});
 				registry_->AddComponent(entity, DirtyIndirectCommandData{});
 			}

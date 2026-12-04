@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "Transform.h"
 #include "EntityComponentSystem.h"
+#include "InstanceAllocator.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -8,7 +9,7 @@
 #endif // USE_IMGUI
 
 void TransformSystem::Update() {
-	registry_->ForEach<DirtyTransform, DirtyRelationshipTransform>([&](uint32_t entity, DirtyTransform *dirtyTransform, DirtyRelationshipTransform *dirtyRelationshipTransform) {
+	registry_->ForEach<DirtyTransform>([&](uint32_t entity, DirtyTransform *dirtyTransform) {
 		UpdateWorldMatrix(entity, MakeIdentity4x4());
 		}, exclude<Disabled>());
 }
@@ -18,8 +19,8 @@ void TransformSystem::MarkDirty(uint32_t entity) {
 		registry_->AddComponent(entity, DirtyTransform{});
 	}
 
-	if (!registry_->HasComponent<DirtyRelationshipTransform>(entity)) {
-		registry_->AddComponent(entity, DirtyRelationshipTransform{});
+	if (registry_->HasComponent<InstanceHandle>(entity)) {
+		registry_->AddComponent(entity, DirtyTransformationMatrix{});
 	}
 
 	if (auto relationship = registry_->GetComponent<Relationship>(entity)) {
@@ -191,9 +192,6 @@ void TransformSystem::UpdateWorldMatrix(uint32_t entity, const Matrix4x4 &parent
 			UpdateWorldMatrix(child, currentWorldMatrix);
 		}
 	}
-
-	// DirtyRelationshipTransformコンポーネントを削除
-	registry_->RemoveComponent<DirtyRelationshipTransform>(entity);
 }
 
 void TransformInspector::DrawEulerTransform([[maybe_unused]] uint32_t entity) {

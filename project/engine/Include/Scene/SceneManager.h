@@ -40,7 +40,7 @@ public:
 
 	/// @brief 次のシーンの設定
 	/// @param nextScene 次のシーン
-	void SetNextScene(BaseScene *nextScene) { nextScene_ = nextScene; }
+	void SetNextScene(std::unique_ptr<BaseScene> nextScene);
 
 	/// @brief デバイスの取得
 	/// @return デバイス
@@ -103,6 +103,6 @@ private:
 	std::unique_ptr<ModelManager> modelManager_ = nullptr;				// モデルマネージャー
 	std::unique_ptr<ParticleManager> particleManager_ = nullptr;		// パーティクルマネージャー
 	SoundHandle soundHandle_;											// 音声ハンドル
-	BaseScene *currentScene_ = nullptr;									// 現在のシーン
-	BaseScene *nextScene_ = nullptr;									// 次のシーン
+	std::unique_ptr<BaseScene> currentScene_ = nullptr;					// 現在のシーン
+	std::unique_ptr<BaseScene> nextScene_ = nullptr;					// 次のシーン
 };

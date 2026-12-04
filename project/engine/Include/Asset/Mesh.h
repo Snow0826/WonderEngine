@@ -15,6 +15,7 @@ struct Mesh final {
 
 /// @brief メッシュデータ
 struct MeshData final {
+	Mesh mesh;	// メッシュ
 	std::string meshName;		// メッシュ名
 	uint32_t materialIndex = 0;	// マテリアルインデックス
 };
@@ -24,6 +25,9 @@ class IndexBuffer;
 
 /// @brief メッシュバッファ
 struct MeshBuffer final {
+	/// @brief デストラクタ
+	~MeshBuffer();
+
 	std::unique_ptr<VertexBuffer> vertexBuffer = nullptr;	// 頂点バッファ
 	std::unique_ptr<IndexBuffer> indexBuffer = nullptr;		// インデックスバッファ
 };
@@ -42,6 +46,9 @@ public:
 
 	/// @brief デストラクタ
 	~MeshManager();
+
+	/// @brief メッシュバッファのクリア
+	void ClearMeshBuffers() { meshBuffers_.clear(); }
 
 	/// @brief メッシュの生成
 	/// @param meshName メッシュ名

@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <numbers>
 
+MeshBuffer::~MeshBuffer() = default;
+
 MeshManager::MeshManager(Device *device, std::ofstream *logStream) : device_(device), logStream_(logStream) {}
 MeshManager::~MeshManager() = default;
 

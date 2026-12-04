@@ -23,7 +23,6 @@ void AnimationSystem::Update(float deltaTime) {
 }
 
 void AnimationSystem::ApplyAnimationToRootNode() {
-	TransformSystem transformSystem{ registry_ };
 	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model>([&](uint32_t entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model) {
 		// ノードアニメーションの適用
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
@@ -59,12 +58,11 @@ void AnimationSystem::ApplyAnimationToRootNode() {
 		}
 
 		// ルートノードの変換が変更されたことを通知
-		transformSystem.MarkDirty(entity);
+		registry_->AddComponent(entity, DirtyTransformationMatrix{});
 		}, exclude<SkinMesh, Disabled>());
 }
 
 void AnimationSystem::ApplyAnimationToSkeleton() {
-	TransformSystem transformSystem{ registry_ };
 	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model, SkinMesh>([&](uint32_t entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model, SkinMesh *skinMesh) {
 		// ノードアニメーションの適用
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
@@ -106,7 +104,7 @@ void AnimationSystem::ApplyAnimationToSkeleton() {
 		ModelManager::UpdateSkeleton(modelAsset->modelData.skeleton);
 
 		// スケルトンの変換が変更されたことを通知
-		transformSystem.MarkDirty(entity);
+		registry_->AddComponent(entity, DirtyTransformationMatrix{});
 		}, exclude<Disabled>());
 }
 

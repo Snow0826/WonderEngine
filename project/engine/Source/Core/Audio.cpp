@@ -4,6 +4,7 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <array>
 #include <cassert>
 
 #pragma comment(lib, "xaudio2.lib")
@@ -174,8 +175,11 @@ void Audio::SetPan(uint32_t soundHandle, float pan) {
 	float leftVolume = (pan <= 0.0f) ? 1.0f : 1.0f - pan;
 	float rightVolume = (pan >= 0.0f) ? 1.0f : 1.0f + pan;
 
+	// 出力マトリックスを作成
+	const std::array<float, 4> outputMatrix = { leftVolume, 0.0f, 0.0f, rightVolume };
+
 	// ボイスの音量を設定
-	HRESULT hr = soundDataList_[soundHandle].sourceVoice->SetOutputMatrix(nullptr, 2, 2, new float[4] { leftVolume, 0.0f, 0.0f, rightVolume });
+	HRESULT hr = soundDataList_[soundHandle].sourceVoice->SetOutputMatrix(nullptr, 2, 2, outputMatrix.data());
 	assert(SUCCEEDED(hr));
 }
 

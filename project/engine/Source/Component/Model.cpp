@@ -39,9 +39,6 @@ void ModelManager::LoadModel(std::string_view fileName) {
 		modelAsset->enableMipMaps.emplace_back(true);
 	}
 	
-	// スキンクラスターの作成
-	modelAsset->skinClusterHandle = skinClusterManager_->CreateSkinCluster(modelAsset->modelData);
-
 	// モデル名の設定
 	timer.End();
 	Logger::Log(*logStream_, "Loaded model: " + std::string(fileName) + " in " + std::to_string(timer.GetMs()) + " ms\n");
@@ -143,8 +140,8 @@ ModelData ModelManager::LoadModelData(const std::string &fileName) {
 
 		mesh = meshManager_->ReIndexMesh(mesh);
 		MeshData meshData;
+		meshData.mesh = mesh;
 		meshData.meshName = importMesh->mName.C_Str();
-		meshManager_->CreateMesh(meshData.meshName, mesh);
 		meshData.materialIndex = importMesh->mMaterialIndex;
 		modelData.meshes.emplace_back(meshData);
 	}
@@ -283,8 +280,7 @@ void ModelInspector::Draw([[maybe_unused]] uint32_t entity) {
 	if (ImGui::TreeNode("Model")) {
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			if (ImGuiManager::Combo("Model", model->name, modelManager_->GetModelNames())) {
-				TransformSystem transformSystem{ registry_ };
-				transformSystem.MarkDirty(entity);
+				registry_->AddComponent(entity, DirtyTransformationMatrix{});
 				registry_->AddComponent(entity, DirtyTextureData{});
 				registry_->AddComponent(entity, DirtyIndirectCommandData{});
 			}

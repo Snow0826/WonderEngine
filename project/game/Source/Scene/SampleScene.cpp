@@ -1,40 +1,16 @@
-#define NOMINMAX
 #include "SampleScene.h"
-#include "EntityComponentSystem.h"
+#include "TestScene.h"
+#include "GameScene.h"
 #include "SceneManager.h"
 #include "Input.h"
 #include "Skybox.h"
 #include "SkyboxFactory.h"
-#include "GroundFactory.h"
-#include "Player.h"
-#include "CameraController.h"
-#include "Primitive.h"
-#include "TreeSpeciesDatabase.h"
-#include "TreeEntityManager.h"
-#include "PoissonDiskSampler.h"
-#include "DebugCamera.h"
-#include "DirectionalLight.h"
-#include "Logger.h"
-#include "CPUTimer.h"
-
-#ifdef USE_IMGUI
-#include <imgui.h>
-#endif // USE_IMGUI
-
-SampleScene::SampleScene() = default;
-SampleScene::~SampleScene() = default;
 
 void SampleScene::OnInitialize() {
-	// マネージャーの取得
 	SceneManager *sceneManager = GetSceneManager();
 	Registry *registry = GetRegistry();
-	InstanceAllocator *instanceAllocator = GetInstanceAllocator();
-	FootprintManager *footprintManager = GetFootprintManager();
-	TreeGenerator *treeGenerator = GetTreeGenerator();
-	TreeEntityManager *treeEntityManager = GetTreeEntityManager();
 	MeshManager *meshManager = sceneManager->GetMeshManager();
 	TextureManager *textureManager = sceneManager->GetTextureManager();
-	ParticleManager *particleManager = sceneManager->GetParticleManager();
 	std::ofstream *logStream = sceneManager->GetLogStream();
 	Input *input = sceneManager->GetInput();
 	PoissonDiskSampler sampler;
@@ -100,31 +76,18 @@ void SampleScene::OnUpdate(float deltaTime) {
 	SceneManager *sceneManager = GetSceneManager();
 	Input *input = sceneManager->GetInput();
 
-	// メインカメラの更新
-	if (!IsDebugCameraActive()) {
-		cameraController_->Update();
+	// テストシーンへの切り替え
+	if (input->IsPressKey(DIK_1)) {
+		sceneManager->SetNextScene(std::make_unique<TestScene>());
 	}
 
-	// プレイヤーの移動量のクリア
-	player_->ClearMove();
-
-	// プレイヤーの移動
-	if (input->IsPressKey(DIK_W)) {
-		player_->Move(0.0f, 1.0f);
+	// サンプルシーンへの切り替え
+	if (input->IsPressKey(DIK_2)) {
+		sceneManager->SetNextScene(std::make_unique<SampleScene>());
 	}
 
-	if (input->IsPressKey(DIK_A)) {
-		player_->Move(-1.0f, 0.0f);
+	// ゲームシーンへの切り替え
+	if (input->IsPressKey(DIK_3)) {
+		sceneManager->SetNextScene(std::make_unique<GameScene>());
 	}
-
-	if (input->IsPressKey(DIK_S)) {
-		player_->Move(0.0f, -1.0f);
-	}
-
-	if (input->IsPressKey(DIK_D)) {
-		player_->Move(1.0f, 0.0f);
-	}
-
-	// プレイヤーの更新
-	player_->Update(deltaTime);
 }

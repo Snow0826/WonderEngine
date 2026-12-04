@@ -1,5 +1,5 @@
 #include "SceneManager.h"
-#include "SampleScene.h"
+#include "GameScene.h"
 #include "Renderer.h"
 #include "World.h"
 #include "Audio.h"
@@ -12,10 +12,7 @@
 #include <cassert>
 
 SceneManager::SceneManager() = default;
-SceneManager::~SceneManager() {
-	delete currentScene_;
-	currentScene_ = nullptr;
-}
+SceneManager::~SceneManager() = default;
 
 void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Renderer *renderer, std::ofstream *logStream) {
 	// デバイスの設定
@@ -86,7 +83,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	Logger::Log(*logStream_, "Created World: " + std::to_string(timer.GetMs()) + " ms\n");
 
 	// 現在のシーンの初期化
-	currentScene_ = new SampleScene;
+	currentScene_ = std::make_unique<GameScene>();
 	currentScene_->Initialize(this);
 }
 
@@ -94,15 +91,8 @@ void SceneManager::Update(float deltaTime) {
 	currentScene_->Update(deltaTime);
 
 	if (nextScene_) {
-		// 古いシーンを削除
-		if (currentScene_) {
-			delete currentScene_;
-			currentScene_ = nullptr;
-		}
-
 		// 新しいシーンを設定
-		currentScene_ = nextScene_;
-		nextScene_ = nullptr;
+		currentScene_ = std::move(nextScene_);
 
 		// 新しいシーンの初期化
 		currentScene_->Initialize(this);
@@ -112,4 +102,8 @@ void SceneManager::Update(float deltaTime) {
 
 void SceneManager::EndFrame() {
 	currentScene_->EndFrame();
+}
+
+void SceneManager::SetNextScene(std::unique_ptr<BaseScene> nextScene) {
+	nextScene_ = std::move(nextScene);
 }

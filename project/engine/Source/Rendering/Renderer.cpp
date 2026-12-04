@@ -896,7 +896,7 @@ void Renderer::GenerateHiZMipMap() {
 
 void Renderer::ClearIndirectCommandStates() {
 	uint32_t meshCount = world_->GetMeshCounter();
-	if (meshCount < 0) {
+	if (meshCount < 1) {
 		return;
 	}
 
@@ -919,6 +919,23 @@ void Renderer::ClearIndirectCommandStates() {
 }
 
 void Renderer::MeshCulling() {
+	// メッシュカリングの実行前にUAVを遷移する
+	world_->GetCommandCounterBuffer()->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+	// メッシュカリングの実行前にカウンタをクリアする
+	UINT clearValues[4] = { 0, 0, 0, 0 };
+	commandList_->ClearUnorderedAccessViewUint(
+		gpuCbvSrvUavDescriptorHeap_->GetGPUDescriptorHandle(world_->GetCommandCounterHandle()),
+		cpuCbvSrvUavDescriptorHeap_->GetCPUDescriptorHandle(world_->GetCommandCounterHandle()),
+		world_->GetCommandCounterBuffer()->GetResource(),
+		clearValues,
+		0,
+		nullptr
+	);
+
+	// UAVバリアの設定
+	world_->GetCommandCounterBuffer()->UAVBarrier();
+
 	CullingConstantsData cullingConstantsData = world_->GetCullingConstantsData();
 	if (cullingConstantsData.objectCount < 1) {
 		return;
@@ -945,21 +962,6 @@ void Renderer::MeshCulling() {
 	// メッシュカリングの実行前にUAVを遷移する
 	world_->GetProcessedCommandBuffer()->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 	world_->GetObjectStateBuffer()->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	world_->GetCommandCounterBuffer()->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-	// メッシュカリングの実行前にカウンタをクリアする
-	UINT clearValues[4] = { 0, 0, 0, 0 };
-	commandList_->ClearUnorderedAccessViewUint(
-		gpuCbvSrvUavDescriptorHeap_->GetGPUDescriptorHandle(world_->GetCommandCounterHandle()),
-		cpuCbvSrvUavDescriptorHeap_->GetCPUDescriptorHandle(world_->GetCommandCounterHandle()),
-		world_->GetCommandCounterBuffer()->GetResource(),
-		clearValues,
-		0,
-		nullptr
-	);
-
-	// UAVバリアの設定
-	world_->GetCommandCounterBuffer()->UAVBarrier();
 
 	// メッシュカリングの実行
 	uint32_t dispatchCount = (cullingConstantsData.objectCount + 63) / 64;

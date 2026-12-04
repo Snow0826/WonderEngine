@@ -578,6 +578,17 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 
 World::~World() = default;
 
+void World::Initialize() {
+	meshCounter_ = 0;
+	cullingConstantsData_.objectCount = 0;
+	ZeroMemory(instanceData_, sizeof(TransformationMatrix) * kMaxObject);
+	ZeroMemory(materialData_, sizeof(MaterialData) * kMaxObject);
+	ZeroMemory(textureData_, sizeof(TextureData) * kMaxObject);
+	ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
+	ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
+	ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
+}
+
 void World::Update(float deltaTime) {
 	TransferDirectionalLight();
 	TransferPointLight();
@@ -797,6 +808,11 @@ void World::TransferCamera() {
 }
 
 void World::TransferWorldTransform() {
+	if (registry_->GetComponentCount<DirtyTransform>() > 0) {
+		ZeroMemory(instanceData_, sizeof(TransformationMatrix) * kMaxObject);
+		registry_->AddComponentToAll<DirtyTransform, InstanceHandle>();
+	}
+
 	registry_->ForEach<InstanceHandle, DirtyTransform>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTransform *dirtyTransform) {
 		TransformationMatrix transformationMatrix;
 		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
@@ -817,6 +833,11 @@ void World::TransferWorldTransform() {
 }
 
 void World::TransferMaterial() {
+	if (registry_->GetComponentCount<DirtyMaterial>() > 0) {
+		ZeroMemory(materialData_, sizeof(MaterialData) * kMaxObject);
+		registry_->AddComponentToAll<DirtyMaterial, InstanceHandle>();
+	}
+
 	registry_->ForEach<Material, InstanceHandle, DirtyMaterial>([&](uint32_t entity, Material *material, InstanceHandle *instanceHandle, DirtyMaterial *dirtyMaterial) {
 		if (auto uvTransform = registry_->GetComponent<UVTransform>(entity)) {
 			material->uvTransformMatrix = MakeAffineMatrix(uvTransform->scale, uvTransform->rotate, uvTransform->translate);
@@ -826,6 +847,11 @@ void World::TransferMaterial() {
 }
 
 void World::TransferTextureData() {
+	if (registry_->GetComponentCount<DirtyTextureData >() > 0) {
+		ZeroMemory(textureData_, sizeof(TextureData) * kMaxObject);
+		registry_->AddComponentToAll<DirtyTextureData, InstanceHandle>();
+	}
+
 	registry_->ForEach<InstanceHandle, DirtyTextureData>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTextureData *dirtyTextureData) {
 		TextureData textureData;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
@@ -851,6 +877,7 @@ void World::TransferIndirectCommandData() {
 		cullingConstantsData_.objectCount = 0;
 		ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
 		ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
+		ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
 		registry_->AddComponentToAll<DirtyIndirectCommandData, InstanceHandle>();
 	}
 

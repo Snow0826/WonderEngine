@@ -66,6 +66,13 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	ModelManager *modelManager = sceneManager_->GetModelManager();
 	ParticleManager *particleManager = sceneManager_->GetParticleManager();
 
+	// メッシュのクリアとモデルのメッシュ生成
+	ModelAsset *sphereModel = modelManager->FindModel("sphere.obj");
+	ModelAsset *groundModel = modelManager->FindModel("ground.obj");
+	meshManager->ClearMeshBuffers();
+	meshManager->CreateMesh(sphereModel->modelData.meshes.back().meshName, sphereModel->modelData.meshes.back().mesh);
+	meshManager->CreateMesh(groundModel->modelData.meshes.back().meshName, groundModel->modelData.meshes.back().mesh);
+
 	// レジストリの生成と初期化
 	registry_ = std::make_unique<Registry>();
 	renderer->SetRegistry(registry_.get());
@@ -234,6 +241,9 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 
 	// 派生クラスの初期化処理の呼び出し
 	OnInitialize();
+
+	// ワールドの初期化
+	world->Initialize();
 
 	// パーティクルの初期化
 	renderer->InitializeParticle();

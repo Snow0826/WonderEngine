@@ -5,9 +5,10 @@
 
 /// @brief プリミティブ
 struct Primitive final {
-	std::string meshName;		// メッシュ名
-	uint32_t textureHandle = 0;	// テクスチャハンドル
-	bool enableMipMaps = false;	// ミップマップの有効化
+	std::string meshName;			// メッシュ名
+	std::string textureFilePath;	// テクスチャファイルパス
+	uint32_t textureHandle = 0;		// テクスチャハンドル
+	bool enableMipMaps = false;		// ミップマップの有効化
 };
 
 class MeshManager;

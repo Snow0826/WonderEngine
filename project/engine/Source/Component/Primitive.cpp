@@ -15,6 +15,7 @@ Primitive PrimitiveGenerator::CreatePlane(const std::string &meshName, const std
 	meshNames_.emplace_back(meshName);
 	Primitive plane{
 		.meshName = meshName,														// メッシュ名
+		.textureFilePath = textureFileName,											// テクスチャファイルパス
 		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
 		.enableMipMaps = true,														// ミップマップの有効化
 	};
@@ -26,6 +27,7 @@ Primitive PrimitiveGenerator::CreateBox(const std::string &meshName, const std::
 	meshNames_.emplace_back(meshName);
 	Primitive box{
 		.meshName = meshName,														// メッシュ名
+		.textureFilePath = textureFileName,											// テクスチャファイルパス
 		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
 		.enableMipMaps = true,														// ミップマップの有効化
 	};
@@ -37,6 +39,7 @@ Primitive PrimitiveGenerator::CreateRing(const std::string &meshName, uint32_t d
 	meshNames_.emplace_back(meshName);
 	Primitive ring{
 		.meshName = meshName,														// メッシュ名
+		.textureFilePath = textureFileName,											// テクスチャファイルパス
 		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
 		.enableMipMaps = true,														// ミップマップの有効化
 	};
@@ -48,6 +51,7 @@ Primitive PrimitiveGenerator::CreateCylinder(const std::string &meshName, uint32
 	meshNames_.emplace_back(meshName);
 	Primitive cylinder{
 		.meshName = meshName,														// メッシュ名
+		.textureFilePath = textureFileName,											// テクスチャファイルパス
 		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
 		.enableMipMaps = true,														// ミップマップの有効化
 	};
@@ -59,6 +63,7 @@ Primitive PrimitiveGenerator::CreateTree(const std::string &meshName, const Bran
 	meshNames_.emplace_back(meshName);
 	Primitive tree{
 		.meshName = meshName,														// メッシュ名
+		.textureFilePath = textureFileName,											// テクスチャファイルパス
 		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
 		.enableMipMaps = true,														// ミップマップの有効化
 	};

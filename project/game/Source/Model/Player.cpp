@@ -20,7 +20,7 @@ void Player::Initialize() {
 	registry_->AddComponent(entity_, Name{ .value = "Player" });
 	registry_->AddComponent(entity_, MeshType::kModel);
 	registry_->AddComponent(entity_, BlendMode::kBlendModeNone);
-	registry_->AddComponent(entity_, EulerTransform{ .translate = Vector3{ 0.0f, 1.0f, 0.0f } });
+	registry_->AddComponent(entity_, QuaternionTransform{ .translate = Vector3{ 0.0f, 1.0f, 0.0f } });
 	registry_->AddComponent(entity_, Material{ .environmentCoefficient = 0.0f });
 	registry_->AddComponent(entity_, DirtyTransform{});
 	registry_->AddComponent(entity_, DirtyRelationshipTransform{});
@@ -36,9 +36,12 @@ void Player::Initialize() {
 }
 
 void Player::Update(float deltaTime) {
-	auto transform = registry_->GetComponent<EulerTransform>(entity_);
+	auto transform = registry_->GetComponent<QuaternionTransform>(entity_);
 	auto rigidBody = registry_->GetComponent<RigidBody>(entity_);
 	auto sphere = registry_->GetComponent<Collision::Sphere>(entity_);
+	if (!transform || !rigidBody || !sphere) {
+		return;
+	}
 	
 	// 摩擦力の計算
 	Vector3 horizontalVelocity = rigidBody->velocity;
@@ -53,7 +56,14 @@ void Player::Update(float deltaTime) {
 	}
 
 	// 回転と球の中心位置の更新
-	transform->rotateMatrix = MakeRotateMatrix(rigidBody->angularVelocity);
+	float angularSpeed = rigidBody->angularVelocity.length();
+	if (angularSpeed > 0.0f) {
+		Vector3 rotationAxis = rigidBody->angularVelocity.normalized();
+		float rotationAngle = angularSpeed * deltaTime;
+		Quaternion rotationDelta = Quaternion::MakeRotateAxisAngleQuaternion(rotationAxis, rotationAngle);
+		transform->rotate = rotationDelta * transform->rotate;
+		transform->rotate = transform->rotate.Normalize();
+	}
 	sphere->center = transform->translate;
 
 	// プレイヤーの移動

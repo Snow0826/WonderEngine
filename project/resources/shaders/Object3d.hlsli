@@ -18,10 +18,14 @@ struct PerView
 {
     float4x4 view;
     float4x4 projection;
+    float4x4 billboard;
 };
 
 struct InstanceData
 {
-    float4x4 world;
+    float3 scale;
+    float4 rotate;
+    float3 translate;
     float4x4 worldInverseTranspose;
+    uint enableBillboard;
 };

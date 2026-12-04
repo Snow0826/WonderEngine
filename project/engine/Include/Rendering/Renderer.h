@@ -4,6 +4,7 @@
 #include "PostEffect.h"
 #include <wrl/client.h>
 #include <d3d12.h>
+#include <dxcapi.h>
 #include <fstream>
 #include <array>
 #include <vector>
@@ -91,8 +92,9 @@ public:
 private:
 	/// @brief 描画設定
 	struct RenderConfig final {
-		D3D12_RASTERIZER_DESC rasterizerDesc;	// ラスタライザーステート
-		ID3D12RootSignature *rootSignature;		// ルートシグネチャ
+		D3D12_RASTERIZER_DESC rasterizerDesc;			// ラスタライザーステート
+		IDxcBlob *psBlob = nullptr;						// ピクセルシェーダーのバイナリ
+		ID3D12RootSignature *rootSignature = nullptr;	// ルートシグネチャ
 	};
 
 	using PostEffectRootSignature = std::array<ID3D12RootSignature*, static_cast<uint32_t>(PostEffect::kCountOfPostEffect)>;

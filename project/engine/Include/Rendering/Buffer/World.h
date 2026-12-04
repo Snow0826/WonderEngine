@@ -10,12 +10,6 @@
 #include <memory>
 #include <d3d12.h>
 
-/// @brief パーティクルのビューごとのデータ
-struct ParticlePerViewData final {
-	ViewProjectionData viewProjection;	// ビュープロジェクションデータ
-	Matrix4x4 billboardMatrix;	// ビルボード行列
-};
-
 /// @brief AABB用のメッシュ情報
 struct MeshInfoForAABB final {
 	uint32_t vertexOffset = 0;	// 頂点オフセット
@@ -62,14 +56,42 @@ struct IndirectCommand final {
 };
 #pragma pack(pop)
 
-/// @brief カリングオブジェクトデータ(GPU)
-struct CullingObjectData final {
-	Matrix4x4 worldMatrix;	// ワールド行列
+/// @brief カリングメッシュデータ(GPU)
+struct CullingMeshData final {
 	MeshType meshType;		// メッシュタイプ
 	BlendMode blendMode;	// ブレンドモード
 	uint32_t meshIndex = 0;	// メッシュインデックス
+};
+
+/// @brief カリングサブオブジェクトデータ(GPU)
+struct CullingSubObjectData final {
+	CullingMeshData cullingMeshData;	// カリングメッシュデータ
+	uint32_t instanceOffset;	// インスタンスオフセット
+	uint32_t instanceCount;		// インスタンス数
+};
+
+/// @brief カリングオブジェクトデータ(GPU)
+struct CullingObjectData final {
+	Matrix4x4 worldMatrix;	// ワールド行列
+	CullingMeshData cullingMeshData;	// カリングメッシュデータ
 	uint32_t instanceIndex = 0;	// インスタンスインデックス
 	uint32_t useCulling = 0;	// カリングを使用するか
+	uint32_t hasSubObject = 0;	// サブオブジェクトを持つか
+	CullingSubObjectData cullingSubObjectData;	// カリングサブオブジェクトデータ
+};
+
+/// @brief カリングを使用するかのフラグ
+struct UseCulling final {};
+
+/// @brief オブジェクトハンドル
+struct ObjectHandle final {
+	uint32_t value = 0;	// 値
+};
+
+/// @brief サブオブジェクトデータ
+struct SubObjectData final {
+	uint32_t parentEntity = 0;	// 親エンティティ
+	uint32_t instanceCount = 0;	// インスタンス数
 };
 
 /// @brief 間接コマンド用メッシュデータ(GPU)
@@ -84,11 +106,20 @@ struct IndirectCommandMeshData final {
 /// @brief 間接コマンド用データが変更されたフラグ
 struct DirtyIndirectCommandData final {};
 
+/// @brief サブオブジェクト用集計状態データ(GPU)
+struct SubObjectState final {
+	uint32_t meshIndex = 0;
+	uint32_t instanceOffset = 0;
+	uint32_t instanceCount = 0;
+};
+
 /// @brief オブジェクト用集計状態データ(GPU)
 struct ObjectState final {
 	uint32_t visible = 0;
 	uint32_t meshIndex = 0;
 	uint32_t instanceIndex = 0;
+	uint32_t hasSubObject = 0;
+	SubObjectState subObjectState;
 };
 
 /// @brief 間接コマンド用集計状態データ(GPU)
@@ -98,9 +129,6 @@ struct IndirectCommandState final {
 	uint32_t currentOffset = 0;
 	uint32_t instanceOffset = 0;
 };
-
-/// @brief カリングコンポーネント
-struct UseCulling final {};
 
 /// @brief テクスチャデータ
 struct TextureData final {
@@ -223,8 +251,7 @@ struct FootprintForGPU final {
 
 /// @brief 定数バッファの種類
 enum class ConstantBufferType {
-	kViewProjection,			// ビュープロジェクション
-	kParticlePerView,			// パーティクルのビューごとのデータ
+	kPerView,					// ビュー単位データ
 	kCameraPosition,			// カメラ座標
 	kDirectionalLight,			// 平行光源
 	kFrustum,					// 視錐台

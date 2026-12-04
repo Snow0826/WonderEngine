@@ -1,5 +1,6 @@
 #pragma once
 #include <Vector3.h>
+#include <Quaternion.h>
 
 class Registry;
 class InstanceAllocator;
@@ -29,8 +30,10 @@ public:
 	/// @param treeEntity 木のエンティティID
 	/// @param primitive 葉のプリミティブ
 	/// @param position 葉の位置
+	/// @param rotation 葉の回転
+	/// @param leafCount 葉の数
 	/// @return 作成された葉のエンティティID
-	uint32_t CreateLeafEntity(uint32_t treeEntity, const Primitive &primitive, const Vector3 &position = { 0.0f, 0.0f, 0.0f });
+	uint32_t CreateLeafEntity(uint32_t treeEntity, const Primitive &primitive, const Vector3 &position = { 0.0f, 0.0f, 0.0f }, const Quaternion &rotation = Quaternion::IdentityQuaternion(), uint32_t leafCount = 1);
 
 	/// @brief 木のエンティティ削除
 	/// @param entity 削除する木のエンティティID

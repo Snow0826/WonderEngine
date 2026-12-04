@@ -38,7 +38,7 @@ void SampleScene::OnInitialize() {
 	std::ofstream *logStream = sceneManager->GetLogStream();
 	Input *input = sceneManager->GetInput();
 	PoissonDiskSampler sampler;
-	std::vector<Vector2> samples = sampler.Generate(512.0f, 512.0f, 16.0f);
+	std::vector<Vector2> samples = sampler.Generate(1024.0f, 1024.0f, 32.0f);
 
 	// ジェネレーターの初期化
 	PrimitiveGenerator primitiveGenerator{ meshManager, textureManager };
@@ -48,21 +48,32 @@ void SampleScene::OnInitialize() {
 	SkyboxFactory::Create(*registry, skyboxGenerator);
 
 	// 地面の作成
-	GroundFactory::Create(*registry, *instanceAllocator);
+	GroundFactory::Create(*registry, primitiveGenerator, *instanceAllocator);
 
 	// 森の作成
-	CPUTimer treeTimer;
-	treeTimer.Begin();
-	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Cedar);
-	treeConfig.killRadius = 0.84f;
-	treeGenerator->GenerateLeaves(treeConfig);
-	const Primitive treePrimitive = treeGenerator->Generate(treeConfig);
-	treeTimer.End();
-	Logger::Log(*logStream, "Tree generation time: " + std::to_string(treeTimer.GetMs()) + " ms\n");
+	uint32_t treeCount = 0;
+	const uint32_t treeSpeciesCount = 7;
+	std::array<Primitive, treeSpeciesCount> treePrimitives;
+	std::array<uint32_t, treeSpeciesCount> branchCounts;
+	std::array<std::vector<LeafTransform>, treeSpeciesCount> leafTransforms;
+	for (size_t i = 0; i < treeSpeciesCount; i++) {
+		TreeConfig treeConfig = MakeTreeConfig(static_cast<TreeSpecies>(i));
+		treeConfig.killRadius *= 1.5f;
+		treePrimitives[i] = treeGenerator->Generate(treeConfig);
+		branchCounts[i] = treeGenerator->GetBranchCount();
+		for (uint32_t j = 0; j < branchCounts[i]; j++) {
+			leafTransforms[i].emplace_back(treeGenerator->GetLeafTransform(j));
+		}
+	}
 
-	for (const Vector2 &sample : samples) {
-		const Vector3 treePosition = { sample.x - 256.0f, 0.0f, sample.y - 256.0f };
-		treeEntityManager->CreateEntity(treePrimitive, treePosition);
+	for (uint32_t i = 0; i < samples.size(); i++) {
+		const Vector3 treePosition = { samples[i].x - 512.0f, 0.0f, samples[i].y - 512.0f };
+		uint32_t treeEntity = treeEntityManager->CreateEntity(treePrimitives[i % treeSpeciesCount], treePosition);
+		const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh" + std::to_string(treeCount++), "white8x8.png");
+		for (uint32_t j = 0; j < branchCounts[i % treeSpeciesCount]; j++) {
+			LeafTransform leafTransform = leafTransforms[i % treeSpeciesCount][j];
+			treeEntityManager->CreateLeafEntity(treeEntity, leafPrimitive, treePosition + leafTransform.position, leafTransform.rotation, branchCounts[i % treeSpeciesCount]);
+		}
 	}
 	Logger::Log(*logStream, "TreeCount: " + std::to_string(samples.size()) + "\n");
 

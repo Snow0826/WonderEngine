@@ -96,11 +96,21 @@ Application::~Application() {
 }
 
 void Application::Run() {
+	float elapsedTime = 0.0f;	// 経過時間
+	uint32_t frameCount = 0;	// フレームカウント
 	bool isInitialized = false;	// 初期化フラグ
 	// ウィンドウの×ボタンが押されるまでループ
 	while (true) {
 		float deltaTime = static_cast<float>(deltaTimer_->GetMs() / 1000.0);	// デルタタイムの取得
 		deltaTimer_->Begin();		// デルタタイマーの開始
+		elapsedTime += deltaTime;	// 経過時間の更新
+		frameCount++;				// フレームカウントの更新
+		if (elapsedTime >= 1.0f) {
+			std::string message = "FPS: " + std::to_string(frameCount / elapsedTime) + "\n";
+			OutputDebugStringA(message.c_str());
+			elapsedTime = 0.0f;
+			frameCount = 0;
+		}
 
 		// Windowsのメッセージ処理
 		if (window_->ProcessMessage()) {
@@ -118,6 +128,9 @@ void Application::Run() {
 		ImGui::Text("CPU Time: %.2f ms", cpuTimer_->GetMs());	// CPUタイムをImGuiに表示
 		ImGui::Text("GPU Time: %.2f ms", gpuTimer_->GetMs());	// GPUタイムをImGuiに表示
 #endif // USE_IMGUI
+
+		std::string message = "CPU Time: " + std::to_string(cpuTimer_->GetMs()) + " ms, GPU Time: " + std::to_string(gpuTimer_->GetMs()) + " ms\n";
+		OutputDebugStringA(message.c_str());
 
 		if (isInitialized) {
 			cpuTimer_->Begin();	// CPUタイマーの開始

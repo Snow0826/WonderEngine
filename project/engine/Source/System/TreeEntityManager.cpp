@@ -15,7 +15,7 @@ uint32_t TreeEntityManager::CreateEntity(const Primitive &primitive, const Vecto
 	registry_->AddComponent(entity, QuaternionTransform{ .translate = position });
 	registry_->AddComponent(entity, Material{ .environmentCoefficient = 0.0f });
 	registry_->AddComponent(entity, DirtyTransform{});
-	registry_->AddComponent(entity, DirtyRelationshipTransform{});
+	registry_->AddComponent(entity, DirtyTransformationMatrix{});
 	registry_->AddComponent(entity, DirtyMaterial{});
 	registry_->AddComponent(entity, DirtyTextureData{});
 	registry_->AddComponent(entity, DirtyIndirectCommandData{});
@@ -33,7 +33,7 @@ void TreeEntityManager::CreateEntity(uint32_t entity, const Primitive &primitive
 	registry_->AddComponent(entity, QuaternionTransform{ .translate = position });
 	registry_->AddComponent(entity, Material{ .environmentCoefficient = 0.0f });
 	registry_->AddComponent(entity, DirtyTransform{});
-	registry_->AddComponent(entity, DirtyRelationshipTransform{});
+	registry_->AddComponent(entity, DirtyTransformationMatrix{});
 	registry_->AddComponent(entity, DirtyMaterial{});
 	registry_->AddComponent(entity, DirtyTextureData{});
 	registry_->AddComponent(entity, DirtyIndirectCommandData{});
@@ -51,7 +51,7 @@ uint32_t TreeEntityManager::CreateLeafEntity(uint32_t treeEntity, const Primitiv
 	registry_->AddComponent(entity, QuaternionTransform{ .scale = { 0.1f, 0.1f, 0.1f }, .rotate = rotation, .translate = position });
 	registry_->AddComponent(entity, Material{ .environmentCoefficient = 0.0f });
 	registry_->AddComponent(entity, DirtyTransform{});
-	registry_->AddComponent(entity, DirtyRelationshipTransform{});
+	registry_->AddComponent(entity, DirtyTransformationMatrix{});
 	registry_->AddComponent(entity, DirtyMaterial{});
 	registry_->AddComponent(entity, DirtyTextureData{});
 	registry_->AddComponent(entity, DirtyIndirectCommandData{});
@@ -66,7 +66,7 @@ uint32_t TreeEntityManager::CreateLeafEntity(uint32_t treeEntity, const Primitiv
 void TreeEntityManager::DestroyEntity(uint32_t entity) {
 	instanceAllocator_->Free(entity);
 	registry_->RemoveAllComponents(entity);
-	registry_->AddComponent(entity, DirtyTransform{});
+	registry_->AddComponent(entity, DirtyTransformationMatrix{});
 	registry_->AddComponent(entity, DirtyMaterial{});
 	registry_->AddComponent(entity, DirtyTextureData{});
 	registry_->AddComponent(entity, DirtyIndirectCommandData{});

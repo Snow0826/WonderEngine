@@ -8,8 +8,8 @@
 /// @brief 変換データが変更されたフラグ
 struct DirtyTransform final {};
 
-/// @brief 親子関係の変換データが変更されたフラグ
-struct DirtyRelationshipTransform final {};
+/// @brief 変換行列が変更されたフラグ
+struct DirtyTransformationMatrix final {};
 
 /// @brief ビルボードを有効にするフラグ
 struct EnableBillboard final {};

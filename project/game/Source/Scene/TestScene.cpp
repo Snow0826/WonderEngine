@@ -1,21 +1,20 @@
 #include "TestScene.h"
 #include "SampleScene.h"
 #include "GameScene.h"
+#include "EntityComponentSystem.h"
 #include "SceneManager.h"
 #include "Input.h"
-#include "EntityComponentSystem.h"
 #include "Skybox.h"
 #include "SkyboxFactory.h"
 #include "GroundFactory.h"
-#include "Player.h"
-#include "CameraController.h"
 #include "Primitive.h"
 #include "TreeSpeciesDatabase.h"
 #include "TreeEntityManager.h"
-#include "PoissonDiskSampler.h"
 #include "DirectionalLight.h"
-#include "Logger.h"
-#include "CPUTimer.h"
+
+#ifdef USE_IMGUI
+#include <imgui.h>
+#endif // USE_IMGUI
 
 TestScene::TestScene() = default;
 TestScene::~TestScene() = default;
@@ -25,15 +24,10 @@ void TestScene::OnInitialize() {
 	SceneManager *sceneManager = GetSceneManager();
 	Registry *registry = GetRegistry();
 	InstanceAllocator *instanceAllocator = GetInstanceAllocator();
-	FootprintManager *footprintManager = GetFootprintManager();
 	TreeGenerator *treeGenerator = GetTreeGenerator();
 	TreeEntityManager *treeEntityManager = GetTreeEntityManager();
 	MeshManager *meshManager = sceneManager->GetMeshManager();
 	TextureManager *textureManager = sceneManager->GetTextureManager();
-	std::ofstream *logStream = sceneManager->GetLogStream();
-	Input *input = sceneManager->GetInput();
-	PoissonDiskSampler sampler;
-	std::vector<Vector2> samples = sampler.Generate(kFieldWidth, kFieldHeight, kMinIntervalRadius);
 
 	// ジェネレーターの初期化
 	PrimitiveGenerator primitiveGenerator{ meshManager, textureManager };
@@ -43,33 +37,22 @@ void TestScene::OnInitialize() {
 	SkyboxFactory::Create(*registry, skyboxGenerator);
 
 	// 地面の作成
-	GroundFactory::Create(*registry, *instanceAllocator);
+	GroundFactory::Create(*registry, primitiveGenerator, *instanceAllocator);
 
 	// 森の作成
-	CPUTimer treeTimer;
-	treeTimer.Begin();
-	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Kunugi);
+	const uint32_t kLeafPerBranch = 3;
+	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Cedar);
 	treeConfig.killRadius *= 1.5f;
-	treeConfig.randomSeed = 12345;
-	treeGenerator->GenerateLeaves(treeConfig);
-	const Primitive treePrimitive = treeGenerator->Generate(treeConfig);
-	treeTimer.End();
-	Logger::Log(*logStream, "Tree generation time: " + std::to_string(treeTimer.GetMs()) + " ms\n");
-
-	for (const Vector2 &sample : samples) {
-		const Vector3 treePosition = { sample.x - kFieldWidth / 2.0f, 0.0f, sample.y - kFieldHeight / 2.0f };
-		treeEntityManager->CreateEntity(treePrimitive, treePosition);
+	Primitive treePrimitive = treeGenerator->Generate(treeConfig);
+	uint32_t treeEntity = treeEntityManager->CreateEntity(treePrimitive);
+	const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh", "white8x8.png");
+	uint32_t branchCount = treeGenerator->GetBranchCount();
+	for (uint32_t i = 0; i < branchCount; i++) {
+		for (uint32_t j = 0; j < kLeafPerBranch; j++) {
+			LeafTransform leafTransform = treeGenerator->GetLeafTransform(i);
+			treeEntityManager->CreateLeafEntity(treeEntity, leafPrimitive, leafTransform.position, leafTransform.rotation, branchCount * kLeafPerBranch);
+		}
 	}
-	Logger::Log(*logStream, "TreeCount: " + std::to_string(samples.size()) + "\n");
-
-	// プレイヤーの初期化
-	player_ = std::make_unique<Player>(registry, instanceAllocator, footprintManager);
-	player_->Initialize();
-	player_->SetCameraEntity(GetCameraEntity(CameraType::kMainCamera));
-
-	// カメラコントローラーの初期化
-	cameraController_ = std::make_unique<CameraController>(registry, input);
-	cameraController_->Initialize(GetCameraEntity(CameraType::kMainCamera), player_->GetEntity());
 
 	// 平行光源の設定
 	auto directionalLight = registry->GetComponent<DirectionalLight>(GetDirectionalLightEntity());
@@ -78,7 +61,7 @@ void TestScene::OnInitialize() {
 	// 木の設定エンティティの追加
 	uint32_t entity = registry->GenerateEntity();
 	registry->AddComponent(entity, Name{ .value = "TreeConfig" });
-	registry->AddComponent(entity, MakeTreeConfig(TreeSpecies::Konara));
+	registry->AddComponent(entity, MakeTreeConfig(TreeSpecies::Willow));
 }
 
 void TestScene::OnUpdate(float deltaTime) {
@@ -97,34 +80,6 @@ void TestScene::OnUpdate(float deltaTime) {
 
 	// ゲームシーンへの切り替え
 	if (input->IsPressKey(DIK_3)) {
-		sceneManager->SetNextScene(std::make_unique<GameScene>());
+		sceneManager->SetNextScene(std::make_unique<TestScene>());
 	}
-
-	// メインカメラの更新
-	if (!IsDebugCameraActive()) {
-		cameraController_->Update();
-	}
-
-	// プレイヤーの移動量のクリア
-	player_->ClearMove();
-
-	// プレイヤーの移動
-	if (input->IsPressKey(DIK_W)) {
-		player_->Move(0.0f, 1.0f);
-	}
-
-	if (input->IsPressKey(DIK_A)) {
-		player_->Move(-1.0f, 0.0f);
-	}
-
-	if (input->IsPressKey(DIK_S)) {
-		player_->Move(0.0f, -1.0f);
-	}
-
-	if (input->IsPressKey(DIK_D)) {
-		player_->Move(1.0f, 0.0f);
-	}
-
-	// プレイヤーの更新
-	player_->Update(deltaTime);
 }

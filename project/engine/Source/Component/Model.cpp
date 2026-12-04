@@ -280,8 +280,7 @@ void ModelInspector::Draw([[maybe_unused]] uint32_t entity) {
 	if (ImGui::TreeNode("Model")) {
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			if (ImGuiManager::Combo("Model", model->name, modelManager_->GetModelNames())) {
-				TransformSystem transformSystem{ registry_ };
-				transformSystem.MarkDirty(entity);
+				registry_->AddComponent(entity, DirtyTransformationMatrix{});
 				registry_->AddComponent(entity, DirtyTextureData{});
 				registry_->AddComponent(entity, DirtyIndirectCommandData{});
 			}

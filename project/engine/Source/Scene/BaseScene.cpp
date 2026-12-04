@@ -66,12 +66,12 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	ModelManager *modelManager = sceneManager_->GetModelManager();
 	ParticleManager *particleManager = sceneManager_->GetParticleManager();
 
-	// メッシュのクリアとモデルのメッシュ生成
-	ModelAsset *sphereModel = modelManager->FindModel("sphere.obj");
-	ModelAsset *groundModel = modelManager->FindModel("ground.obj");
+	// メッシュのクリア
 	meshManager->ClearMeshBuffers();
+
+	// メッシュの生成
+	ModelAsset *sphereModel = modelManager->FindModel("sphere.obj");
 	meshManager->CreateMesh(sphereModel->modelData.meshes.back().meshName, sphereModel->modelData.meshes.back().mesh);
-	meshManager->CreateMesh(groundModel->modelData.meshes.back().meshName, groundModel->modelData.meshes.back().mesh);
 
 	// レジストリの生成と初期化
 	registry_ = std::make_unique<Registry>();
@@ -175,7 +175,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	componentDrawerRegistry_->RegisterTagComponent<RenderingCamera>("RenderingCamera");
 	componentDrawerRegistry_->RegisterTagComponent<UseCulling>("UseCulling");
 	componentDrawerRegistry_->RegisterTagComponent<DirtyTransform>("DirtyTransform");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyRelationshipTransform>("DirtyRelationshipTransform");
+	componentDrawerRegistry_->RegisterTagComponent<DirtyTransformationMatrix>("DirtyTransformationMatrix");
 	componentDrawerRegistry_->RegisterTagComponent<DirtyMaterial>("DirtyMaterial");
 	componentDrawerRegistry_->RegisterTagComponent<DirtyTextureData>("DirtyTextureData");
 	componentDrawerRegistry_->RegisterTagComponent<DirtyIndirectCommandData>("DirtyIndirectCommandData");
@@ -372,7 +372,7 @@ void BaseScene::Update(float deltaTime) {
 void BaseScene::EndFrame() {
 	// DirtyComponentのクリア
 	registry_->ClearComponent<DirtyTransform>();
-	registry_->ClearComponent<DirtyRelationshipTransform>();
+	registry_->ClearComponent<DirtyTransformationMatrix>();
 	registry_->ClearComponent<DirtyMaterial>();
 	registry_->ClearComponent<DirtyTextureData>();
 	registry_->ClearComponent<DirtyIndirectCommandData>();

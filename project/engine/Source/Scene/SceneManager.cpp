@@ -62,7 +62,6 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	timer.Begin();
 	modelManager_ = std::make_unique<ModelManager>(textureManager_.get(), meshManager_.get(), skinClusterManager_.get(), logStream_);
 	modelManager_->LoadModel("sphere.obj");
-	modelManager_->LoadModel("ground.obj");
 	skinClusterManager_->SetModelManager(modelManager_.get());
 	renderer_->SetModelManager(modelManager_.get());
 	timer.End();

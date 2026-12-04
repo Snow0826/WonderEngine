@@ -18,7 +18,7 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	registry.AddComponent(entity, Material{ .enableLighting = false });
 	registry.AddComponent(entity, UVTransform{ .scale = { 8.0f, 8.0f } });
 	registry.AddComponent(entity, DirtyTransform{});
-	registry.AddComponent(entity, DirtyRelationshipTransform{});
+	registry.AddComponent(entity, DirtyTransformationMatrix{});
 	registry.AddComponent(entity, DirtyMaterial{});
 	registry.AddComponent(entity, DirtyTextureData{});
 	registry.AddComponent(entity, DirtyIndirectCommandData{});
@@ -33,7 +33,7 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	registry.AddComponent(entity, QuaternionTransform{ .scale = { 512.0f, 512.0f, 1.0f }, .rotate = Quaternion::MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, std::numbers::pi_v<float> / 2.0f) });
 	registry.AddComponent(entity, Material{ .enableLighting = false });
 	registry.AddComponent(entity, DirtyTransform{});
-	registry.AddComponent(entity, DirtyRelationshipTransform{});
+	registry.AddComponent(entity, DirtyTransformationMatrix{});
 	registry.AddComponent(entity, DirtyMaterial{});
 	registry.AddComponent(entity, DirtyTextureData{});
 	registry.AddComponent(entity, DirtyIndirectCommandData{});

@@ -55,6 +55,13 @@ LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	const Branch *branch = branches_[branchIndex].get();
 	const BranchFrame &branchFrame = branchFrames_[branchIndex];
 
+	// 枝の経路上の点をランダムに選択
+	float t = Random::Generate(0.3f, 1.0f);
+	Vector3 leafPosition = branch->position;
+	if (branch->parent) {
+		leafPosition = Interpolation<Vector3>::Lerp(branch->parent->position, branch->position, t);
+	}
+
 	// 枝の周囲に葉を配置する方向
 	float angle = Random::Generate(0.0f, 2.0f * std::numbers::pi_v<float>);
 
@@ -74,7 +81,7 @@ LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	Vector3 leafNormal = leafSide.cross(leafLongAxis).normalized();
 
 	// 葉の位置と回転
-	leafTransform.position = branch->position + leafDirection * (branch->radius + 0.05f);
+	leafTransform.position = leafPosition + leafDirection * (branch->radius + 0.05f);
 	leafTransform.rotation = Quaternion::LookRotation(leafNormal, leafSide);
 	return leafTransform;
 }

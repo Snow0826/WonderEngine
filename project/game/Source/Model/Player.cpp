@@ -23,7 +23,7 @@ void Player::Initialize() {
 	registry_->AddComponent(entity_, QuaternionTransform{ .translate = Vector3{ 0.0f, 1.0f, 0.0f } });
 	registry_->AddComponent(entity_, Material{ .environmentCoefficient = 0.0f });
 	registry_->AddComponent(entity_, DirtyTransform{});
-	registry_->AddComponent(entity_, DirtyRelationshipTransform{});
+	registry_->AddComponent(entity_, DirtyTransformationMatrix{});
 	registry_->AddComponent(entity_, DirtyMaterial{});
 	registry_->AddComponent(entity_, DirtyTextureData{});
 	registry_->AddComponent(entity_, DirtyIndirectCommandData{});

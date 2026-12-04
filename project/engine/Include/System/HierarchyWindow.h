@@ -21,7 +21,7 @@ public:
 private:
 	Registry *registry_ = nullptr;	// レジストリ
 	SelectionContext *selection_ = nullptr;	// 選択コンテキスト
-	bool isOpen_ = true;	// ウィンドウの開閉状態
+	bool isOpen_ = false;	// ウィンドウの開閉状態
 
 	/// @brief エンティティの描画
 	/// @param entity エンティティ

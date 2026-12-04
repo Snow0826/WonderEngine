@@ -1,6 +1,6 @@
 #pragma once
 #include "Vector3.h"
-#include "CPUTimer.h"
+#include "Quaternion.h"
 #include <vector>
 #include <unordered_map>
 #include <memory>
@@ -118,6 +118,19 @@ struct TreeConfig final {
 	uint32_t maxBranches = 0; // 0なら上限なし
 };
 
+/// @brief 葉の変換情報
+struct LeafTransform final {
+	Vector3 position;		// 位置
+	Quaternion rotation;	// 回転
+};
+
+/// @brief 枝のフレーム情報
+struct BranchFrame final {
+	Vector3 tangent;	// 接線
+	Vector3 right;		// 右方向
+	Vector3 up;			// 上方向
+};
+
 class PrimitiveGenerator;
 struct Vector3;
 struct Quaternion;
@@ -136,42 +149,41 @@ public:
 	/// @return 生成された木のプリミティブ
 	Primitive Generate(const TreeConfig &tree);
 
-	/// @brief 葉の生成
-	/// @param tree 木の設定
-	void GenerateLeaves(const TreeConfig &tree);
-
-	/// @brief 葉の位置を取得
-	/// @param leafIndex 葉のインデックス
-	/// @return 葉の位置
-	Vector3 GetLeafPosition(uint32_t leafIndex) {
-		return leaves_[leafIndex].position;
-	}
-
-	/// @brief 枝の位置を取得
+	/// @brief 葉の変換情報を取得
 	/// @param branchIndex 枝のインデックス
-	/// @return 枝の位置
-	Vector3 GetBranchPosition(uint32_t branchIndex) {
-		return branches_[branchIndex]->position;
-	}
-
-	/// @brief 葉の数を取得
-	/// @return 葉の数
-	size_t GetLeafCount() const { return leaves_.size(); }
+	/// @return 葉の変換情報
+	LeafTransform GetLeafTransform(uint32_t branchIndex);
 
 	/// @brief 枝の数を取得
 	/// @return 枝の数
-	size_t GetBranchCount() const { return branches_.size(); }
+	uint32_t GetBranchCount() const { return static_cast<uint32_t>(branches_.size()); }
+
+	/// @brief 葉の枝かどうかを取得
+	/// @param branchIndex 枝のインデックス
+	/// @return 葉の枝かどうか
+	bool IsLeafBranch(uint32_t branchIndex) const {
+		if (branchIndex >= branches_.size()) {
+			return false;
+		}
+		return branches_[branchIndex]->children.empty();
+	}
 
 private:
 	PrimitiveGenerator *primitiveGenerator_ = nullptr;	// プリミティブジェネレーター
 	std::ofstream *logStream_ = nullptr;				// ログストリーム
 	std::vector<Leaf> leaves_;							// 葉のリスト
 	std::vector<std::unique_ptr<Branch>> branches_;		// 枝のリスト
+	std::vector<BranchFrame> branchFrames_;				// 枝のフレームのリスト
 	std::unordered_map<GridCell, std::vector<Branch *>, GridCellHash> branchGrid_;	// グリッドセルごとの枝のマップ
 	float gridCellSize_ = 1.0f;	// グリッドセルのサイズ
 	std::mt19937 randomEngine_;	// 乱数生成器
 	uint32_t treeMeshCounter_ = 0;	// 木のメッシュカウンター
-	CPUTimer timer_;	// CPUタイマー
+
+	/// @brief 葉の生成
+	/// @param crown 樹冠
+	/// @param leafCount 葉の数
+	/// @param randomSeed 乱数のシード
+	void GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, uint32_t randomSeed);
 
 	/// @brief 根の枝の生成
 	void GenerateRootBranch();
@@ -217,6 +229,12 @@ private:
 	/// @param branch 枝
 	void AddBranchToGrid(Branch *branch);
 
+	/// @brief 親枝に同じ位置の子枝が存在するかどうかを確認する
+	/// @param parent 親枝
+	/// @param childPosition 子枝の位置
+	/// @return 同じ位置の子枝が存在するかどうか
+	bool HasDuplicateChild(const Branch *parent, const Vector3 &childPosition) const;
+
 	/// @brief 枝のメッシュを作成する
 	/// @return 作成された枝のメッシュ
 	BranchMesh CreateBranchMesh();
@@ -240,6 +258,15 @@ private:
 	/// @param samples サンプル数
 	/// @return 近似された長さ
 	float ApproximateHermiteLength(const Vector3 &startPosition, const Vector3 &endPosition, const Vector3 &startTangent, const Vector3 &endTangent, uint32_t samples = 16);
+
+	/// @brief 枝のフレームを作成する
+	void CreateBranchFrame();
+
+	/// @brief 枝のフレームを輸送する
+	/// @param previous 前の枝のフレーム
+	/// @param tangent 枝の接線
+	/// @return 輸送された枝のフレーム
+	BranchFrame TransportFrame(const BranchFrame &previous, const Vector3 &tangent);
 };
 
 class Registry;

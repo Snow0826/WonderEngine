@@ -8,12 +8,12 @@ struct Frustum final {
 	std::array<Vector4, 8> frustumCorners;	// 視錐台の頂点
 };
 
-struct ViewProjectionData;
+struct PerViewData;
 
 /// @brief 視錐台データの作成
 /// @param viewProjection ビュープロジェクションデータ
 /// @return 視錐台データ
-Frustum MakeFrustum(const ViewProjectionData &viewProjection);
+Frustum MakeFrustum(const PerViewData &viewProjection);
 
 /// @brief 視錐台レンダラー
 struct FrustumRenderer final {};

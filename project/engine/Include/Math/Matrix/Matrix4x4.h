@@ -150,3 +150,8 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float botto
 /// @param maxDepth 最大深度
 /// @return ビューポート行列
 Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, float minDepth, float maxDepth);
+
+/// @brief ビルボード行列の作成
+/// @param worldMatrix ワールド行列
+/// @return ビルボード行列
+Matrix4x4 MakeBillboardMatrix(const Matrix4x4 &worldMatrix);

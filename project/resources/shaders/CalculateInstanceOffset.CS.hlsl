@@ -14,6 +14,6 @@ void main(uint3 DTid : SV_DispatchThreadID)
     for (uint i = 0; i < meshCount; ++i)
     {
         gIndirectCommandStates[i].instanceOffset = sum;
-        sum += gIndirectCommandStates [i].instanceCount;
+        sum += gIndirectCommandStates[i].instanceCount;
     }
 }

@@ -60,10 +60,8 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 		constantBuffer = std::make_unique<ConstantBuffer>();
 	}
 
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kViewProjection)]->Initialize(device, sizeof(ViewProjectionData), 3);
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kViewProjection)]->SetName("ViewProjection");
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kParticlePerView)]->Initialize(device, sizeof(ParticlePerViewData), 2);
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kParticlePerView)]->SetName("ParticlePerView");
+	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->Initialize(device, sizeof(PerViewData), 3);
+	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->SetName("PerView");
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->Initialize(device, sizeof(CameraPosition), 1);
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->SetName("CameraPosition");
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->Initialize(device, sizeof(DirectionalLight), 1);
@@ -102,10 +100,10 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kFootprintMap)]->SetName("FootprintMap");
 
 	// スプライト用のビュープロジェクションの初期データ設定
-	ViewProjectionData viewProjection;
+	PerViewData viewProjection;
 	viewProjection.view = MakeIdentity4x4();
 	viewProjection.projection = MakeOrthographicMatrix(0.0f, 0.0f, static_cast<float>(Window::GetClientWidth()), static_cast<float>(Window::GetClientHeight()), 0.0f, 100.0f);
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kViewProjection)]->CopyData(&viewProjection, sizeof(ViewProjectionData), 0);
+	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->CopyData(&viewProjection, sizeof(PerViewData), 0);
 
 	// BoxFilter用のパラメータの初期データ設定
 	boxFilterParam_.texelSize = Vector2{ 1.0f / static_cast<float>(Window::GetClientWidth()), 1.0f / static_cast<float>(Window::GetClientHeight()) };
@@ -792,27 +790,19 @@ void World::TransferSpotLight() {
 
 void World::TransferCamera() {
 	TransformSystem transformSystem{ registry_ };
-	uint32_t cameraIndex = 0;
+	uint32_t cameraIndex = 1;
 	registry_->ForEach<Camera, QuaternionTransform>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform) {
-		ViewProjectionData viewProjection = MakeViewProjection(*camera, *transform);
-		ParticlePerViewData particlePerViewData = {
-			.viewProjection = viewProjection,
-			.billboardMatrix = transform->worldMatrix
-		};
-		particlePerViewData.billboardMatrix.m[3][0] = 0.0f;
-		particlePerViewData.billboardMatrix.m[3][1] = 0.0f;
-		particlePerViewData.billboardMatrix.m[3][2] = 0.0f;
+		PerViewData perViewData = MakePerView(*camera, *transform);
 		CameraPosition cameraPosition = {
 			.worldPosition = transformSystem.GetWorldPosition(entity)
 		};
-		Frustum frustum = MakeFrustum(viewProjection);
+		Frustum frustum = MakeFrustum(perViewData);
 		if (registry_->HasComponent<MainCamera>(entity)) {
-			depthMaterial_.projectionInverse = viewProjection.projection.inverse();
-			constantBuffers_[static_cast<uint32_t>(ConstantBufferType::kCameraPosition)]->CopyData(&cameraPosition, sizeof(CameraPosition), 0);
-			constantBuffers_[static_cast<uint32_t>(ConstantBufferType::kFrustum)]->CopyData(&frustum, sizeof(Frustum), 0);
+			depthMaterial_.projectionInverse = perViewData.projection.inverse();
+			constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->CopyData(&cameraPosition, sizeof(CameraPosition), 0);
+			constantBuffers_[static_cast<size_t>(ConstantBufferType::kFrustum)]->CopyData(&frustum, sizeof(Frustum), 0);
 		}
-		constantBuffers_[static_cast<uint32_t>(ConstantBufferType::kViewProjection)]->CopyData(&viewProjection, sizeof(ViewProjectionData), cameraIndex + 1);
-		constantBuffers_[static_cast<uint32_t>(ConstantBufferType::kParticlePerView)]->CopyData(&particlePerViewData, sizeof(ParticlePerViewData), cameraIndex);
+		constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->CopyData(&perViewData, sizeof(PerViewData), cameraIndex);
 		cameraIndex++;
 		}, exclude<Disabled>());
 }
@@ -825,20 +815,19 @@ void World::TransferWorldTransform() {
 
 	registry_->ForEach<InstanceHandle, DirtyTransform>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTransform *dirtyTransform) {
 		TransformationMatrix transformationMatrix;
-		if (!registry_->HasComponent<SkinMesh>(entity)) {
-			if (auto model = registry_->GetComponent<Model>(entity)) {
-				ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-				transformationMatrix.worldMatrix = ModelManager::MakeLocalMatrix(modelAsset->modelData.rootNode);
-			}
-		}
 		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
 		QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
 		if (eulerTransform) {
-			transformationMatrix.worldMatrix *= eulerTransform->worldMatrix;
+			transformationMatrix.scale = eulerTransform->scale;
+			transformationMatrix.translate = eulerTransform->translate;
+			transformationMatrix.worldInverseTransposeMatrix = eulerTransform->worldMatrix.inverse().transpose();
 		} else if (quaternionTransform) {
-			transformationMatrix.worldMatrix *= quaternionTransform->worldMatrix;
+			transformationMatrix.scale = quaternionTransform->scale;
+			transformationMatrix.rotate = quaternionTransform->rotate;
+			transformationMatrix.translate = quaternionTransform->translate;
+			transformationMatrix.worldInverseTransposeMatrix = quaternionTransform->worldMatrix.inverse().transpose();
 		}
-		transformationMatrix.worldInverseTransposeMatrix = transformationMatrix.worldMatrix.inverse().transpose();
+		transformationMatrix.enableBillboard = registry_->HasComponent<EnableBillboard>(entity) ? 1u : 0;
 		instanceData_[instanceHandle->value] = transformationMatrix;
 		}, exclude<Disabled>());
 }
@@ -934,12 +923,48 @@ void World::TransferIndirectCommandData() {
 		} else {
 			cullingObjectData_[cullingConstantsData_.objectCount].worldMatrix = MakeIdentity4x4();
 		}
-		cullingObjectData_[cullingConstantsData_.objectCount].meshType = *meshType;
-		cullingObjectData_[cullingConstantsData_.objectCount].blendMode = *blendMode;
-		cullingObjectData_[cullingConstantsData_.objectCount].meshIndex = meshIndexMap[meshName];
+		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshType = *meshType;
+		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.blendMode = *blendMode;
+		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshIndex = meshIndexMap[meshName];
 		cullingObjectData_[cullingConstantsData_.objectCount].instanceIndex = instanceHandle->value;
 		cullingObjectData_[cullingConstantsData_.objectCount].useCulling = registry_->HasComponent<UseCulling>(entity) ? 1u : 0;
+		if (auto objectHandle = registry_->GetComponent<ObjectHandle>(entity)) {
+			cullingObjectData_[cullingConstantsData_.objectCount].hasSubObject = 1u;
+			*objectHandle = ObjectHandle{ .value = cullingConstantsData_.objectCount };
+		}
 		cullingConstantsData_.objectCount++;
+		}, exclude<Disabled, SubObjectData>());
+
+	registry_->ForEach<MeshType, BlendMode, InstanceHandle, SubObjectData, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, InstanceHandle *instanceHandle, SubObjectData *subObjectData, DirtyIndirectCommandData *dirtyIndirectCommandData) {
+		std::string meshName;
+		ModelAsset *modelAsset = nullptr;
+		if (auto model = registry_->GetComponent<Model>(entity)) {
+			modelAsset = modelManager_->FindModel(model->name);
+			const MeshData mesh = modelAsset->modelData.meshes.back();
+			meshName = mesh.meshName;
+		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
+			meshName = primitive->meshName;
+		}
+
+		auto it = meshIndexMap.find(meshName);
+		if (it == meshIndexMap.end()) {
+			meshIndexMap[meshName] = meshCounter_;
+			if (registry_->HasComponent<SkinMesh>(entity) && modelAsset) {
+				indirectCommandMeshData_[meshCounter_].vertexBufferView = skinClusterManager_->GetOutputVertexBufferView(modelAsset->skinClusterHandle);
+			} else {
+				indirectCommandMeshData_[meshCounter_].vertexBufferView = meshManager_->GetVertexBufferView(meshName);
+			}
+			indirectCommandMeshData_[meshCounter_].indexBufferView = meshManager_->GetIndexBufferView(meshName);
+			indirectCommandMeshData_[meshCounter_].indexCount = meshManager_->GetIndexCount(meshName);
+
+			if (auto parentObjectHandle = registry_->GetComponent<ObjectHandle>(subObjectData->parentEntity)) {
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshType = *meshType;
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.blendMode = *blendMode;
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshIndex = meshCounter_++;
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceOffset = instanceHandle->value;
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceCount = subObjectData->instanceCount;
+			}
+		}
 		}, exclude<Disabled>());
 }
 
@@ -975,7 +1000,7 @@ void World::TransferSoftBodyData() {
 void World::TransferRaymarchData() {
 	TransformSystem transformSystem{ registry_ };
 	registry_->ForEach<Camera, QuaternionTransform, MainCamera>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform, MainCamera *mainCamera) {
-		ViewProjectionData viewProjection = MakeViewProjection(*camera, *transform);
+		PerViewData viewProjection = MakePerView(*camera, *transform);
 		CameraPosition cameraPosition = {
 			.worldPosition = transformSystem.GetWorldPosition(entity)
 		};

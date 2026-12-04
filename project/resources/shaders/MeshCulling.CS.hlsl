@@ -1,18 +1,32 @@
 #include "IndirectCommand.hlsli"
 #include "AABB.hlsli"
 
-static const uint kMaxMeshType = 6; // Number of mesh types (Model, Plane, Box, Ring, Cylinder, Tree)
+static const uint kMaxMeshType = 7; // Number of mesh types (Model, Plane, Box, Ring, Cylinder, Tree, Leaf)
 static const uint kMaxBlendMode = 6; // Number of blend modes (None, Normal, Additive, Subtractive, Multiplicative, Screen)
 static const uint kCreatingCommandIndex = (uint) -2; // Special value indicating that a command is being created
+
+struct MeshData
+{
+    uint meshType; // Mesh type for the object (0: Model, 1: Plane, 2: Box, 3: Ring, 4: Cylinder, 5: Tree, 6: Leaf)
+    uint blendMode; // Blend mode for the object (0: None, 1: Normal, 2: Additive, 3: Subtractive, 4: Multiplicative, 5: Screen)
+    uint meshIndex; // Index into the meshes buffer for this object
+};
+
+struct SubObject
+{
+    MeshData meshData; // Mesh data for the sub-mesh
+    uint instanceOffset; // Offset into the instance buffer for this sub-mesh
+    uint instanceCount; // Number of instances for this sub-mesh
+};
 
 struct Object
 {
     float4x4 world; // World matrix for the object
-    uint meshType; // Mesh type for the object (0: Model, 1: Plane, 2: Box, 3: Ring, 4: Cylinder, 5: Tree)
-    uint blendMode; // Blend mode for the object (0: None, 1: Normal, 2: Additive, 3: Subtractive, 4: Multiplicative, 5: Screen)
-    uint meshIndex; // Index into the meshes buffer for this object
+    MeshData meshData; // Mesh data for the object
     uint instanceIndex; // Index into the instance buffer for this object
     uint useCulling; // Flag indicating whether to use culling for this mesh (0: no culling, 1: use culling)
+    uint hasSubObject; // Flag indicating whether the object has a sub-mesh (0: no sub-mesh, 1: has sub-mesh)
+    SubObject subObject; // Sub-mesh data for the object (if hasSubMeshes is 1)
 };
 
 struct Mesh
@@ -75,7 +89,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
     Object object = gObjects[objectIndex]; // Get object data for this mesh
     if (object.useCulling)
     {
-        AABB box = gBoxes[object.meshIndex]; // Get bounding box for this mesh
+        AABB box = gBoxes[object.meshData.meshIndex]; // Get bounding box for this mesh
         float3 center = (box.min.xyz + box.max.xyz) * 0.5f;
         float3 extent = (box.max.xyz - box.min.xyz) * 0.5f;
         center = mul(float4(center, 1.0f), object.world).xyz; // Transform center to world space
@@ -102,23 +116,42 @@ void main(uint3 DTid : SV_DispatchThreadID)
     }
     
     gObjectState[objectIndex].visible = 1; // Mark mesh as visible
-    gObjectState[objectIndex].meshIndex = object.meshIndex; // Store mesh index for this object
+    gObjectState[objectIndex].meshIndex = object.meshData.meshIndex; // Store mesh index for this object
     gObjectState[objectIndex].instanceIndex = object.instanceIndex; // Store instance index for this object
+    gObjectState[objectIndex].hasSubObject = object.hasSubObject; // Store whether the object has a sub-mesh
     
     uint old;
-    InterlockedCompareExchange(gIndirectCommandStates[object.meshIndex].commandIndex, kInvalidCommandIndex, kCreatingCommandIndex, old);
+    InterlockedCompareExchange(gIndirectCommandStates[object.meshData.meshIndex].commandIndex, kInvalidCommandIndex, kCreatingCommandIndex, old);
     if (old == kInvalidCommandIndex)
     {
-        uint queueIndex = object.meshType * kMaxBlendMode + object.blendMode;
+        uint queueIndex = object.meshData.meshType * kMaxBlendMode + object.meshData.blendMode;
         uint commandIndex;
         gCommandCounters.InterlockedAdd(queueIndex * 4, 1, commandIndex);
         uint queueOffset = queueOffsets[queueIndex / 4][queueIndex % 4];
-        gIndirectCommands[queueOffset + commandIndex].vertexBufferView = gMeshes[object.meshIndex].vertexBufferView;
-        gIndirectCommands[queueOffset + commandIndex].indexBufferView = gMeshes[object.meshIndex].indexBufferView;
-        gIndirectCommands[queueOffset + commandIndex].drawIndexedArguments.IndexCountPerInstance = gMeshes[object.meshIndex].indexCount;
-        gIndirectCommandStates[object.meshIndex].commandIndex = queueOffset + commandIndex;
+        Mesh mesh = gMeshes[object.meshData.meshIndex];
+        gIndirectCommands[queueOffset + commandIndex].vertexBufferView = mesh.vertexBufferView;
+        gIndirectCommands[queueOffset + commandIndex].indexBufferView = mesh.indexBufferView;
+        gIndirectCommands[queueOffset + commandIndex].drawIndexedArguments.IndexCountPerInstance = mesh.indexCount;
+        gIndirectCommandStates[object.meshData.meshIndex].commandIndex = queueOffset + commandIndex;
     }
-    InterlockedAdd(gIndirectCommandStates[object.meshIndex].instanceCount, 1);
+    InterlockedAdd(gIndirectCommandStates[object.meshData.meshIndex].instanceCount, 1);
+    
+    if (object.hasSubObject)
+    {
+        gObjectState[objectIndex].subObjectState.meshIndex = object.subObject.meshData.meshIndex; // Store mesh index for this sub-object
+        gObjectState[objectIndex].subObjectState.instanceOffset = object.subObject.instanceOffset; // Store instance offset for this sub-object
+        gObjectState[objectIndex].subObjectState.instanceCount = object.subObject.instanceCount; // Store instance count for this sub-object
+        uint queueIndex = object.subObject.meshData.meshType * kMaxBlendMode + object.subObject.meshData.blendMode;
+        uint commandIndex;
+        gCommandCounters.InterlockedAdd(queueIndex * 4, 1, commandIndex);
+        uint queueOffset = queueOffsets[queueIndex / 4][queueIndex % 4];
+        Mesh subMesh = gMeshes[object.subObject.meshData.meshIndex];
+        gIndirectCommands[queueOffset + commandIndex].vertexBufferView = subMesh.vertexBufferView;
+        gIndirectCommands[queueOffset + commandIndex].indexBufferView = subMesh.indexBufferView;
+        gIndirectCommands[queueOffset + commandIndex].drawIndexedArguments.IndexCountPerInstance = subMesh.indexCount;
+        gIndirectCommandStates[object.subObject.meshData.meshIndex].commandIndex = queueOffset + commandIndex;
+        gIndirectCommandStates[object.subObject.meshData.meshIndex].instanceCount = object.subObject.instanceCount;
+    }
 }
 
 bool IsInsideFrustum(AABB box)

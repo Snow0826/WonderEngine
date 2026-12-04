@@ -128,7 +128,7 @@ public:
 
 private:
 	static inline constexpr uint32_t kInvalid = UINT32_MAX;	// 無効なインデックス値
-	static inline constexpr uint32_t kMaxEntity = 10000;	// 最大エンティティ数
+	static inline constexpr uint32_t kMaxEntity = 1000000;	// 最大エンティティ数
 	std::vector<T> dense_;				// 実データの配列
 	std::vector<uint32_t> entities_;	// エンティティの配列
 	std::vector<uint32_t> sparse_;		// スパース配列

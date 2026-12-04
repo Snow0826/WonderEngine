@@ -34,8 +34,6 @@ void main(uint3 DTid : SV_DispatchThreadID)
     float worldX = terrainOriginXZ.x + u * terrainSizeXZ.x;
     float worldZ = terrainOriginXZ.y + v * terrainSizeXZ.y;
     footprint.worldPosition.z = -footprint.worldPosition.z;
-    footprint.worldPosition.xz += terrainSizeXZ.xy * 0.5f;
-
     float2 local = float2(worldX, worldZ) - footprint.worldPosition.xz;
     float dist = length(local);
     if (dist > footprint.radius)

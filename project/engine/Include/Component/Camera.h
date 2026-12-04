@@ -17,10 +17,11 @@ struct RenderingCamera final {};
 /// @brief メインカメラ
 struct MainCamera final {};
 
-/// @brief ビュープロジェクションデータ
-struct ViewProjectionData final {
-	Matrix4x4 view;			// ビュー行列
-	Matrix4x4 projection;	// 射影行列
+/// @brief ビュー単位データ
+struct PerViewData final {
+	Matrix4x4 view = MakeIdentity4x4();			// ビュー行列
+	Matrix4x4 projection = MakeIdentity4x4();	// 射影行列
+	Matrix4x4 billboard = MakeIdentity4x4();	// ビルボード行列
 };
 
 /// @brief カメラ座標
@@ -30,11 +31,11 @@ struct CameraPosition final {
 
 struct QuaternionTransform;
 
-/// @brief ビュープロジェクションデータの作成
+/// @brief ビュー単位データの作成
 /// @param camera カメラ
 /// @param transform 変換データ
-/// @return ビュープロジェクションデータ
-ViewProjectionData MakeViewProjection(const Camera &camera, const QuaternionTransform &transform);
+/// @return ビュー単位データ
+PerViewData MakePerView(const Camera &camera, const QuaternionTransform &transform);
 
 class Registry;
 

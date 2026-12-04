@@ -5,6 +5,7 @@
 #include "StringConverter.h"
 #include "Resource.h"
 #include "RootSignature.h"
+#include "World.h"
 #include <format>
 #include <thread>
 
@@ -418,18 +419,18 @@ void Device::Initialize(std::ofstream &logStream, const Window &window) {
 
 	// メッシュカリング用ルートシグネチャの作成
 	meshCullingRootSignature_ = RootSignature()
-		.Add32BitConstant(D3D12_SHADER_VISIBILITY_ALL, 0, 40)									// 0:Constant
-		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 1)												// 1:Frustum
-		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 2)												// 2:ViewProjection
-		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 3)												// 3:CameraPosition
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)	// 4:Object
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 1)	// 5:AABB
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 2)	// 6:Mesh
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 3)	// 7:HiZTexture
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)	// 8:ObjectState
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 1)	// 9:IndirectCommandState
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 2)	// 10:ProcessedIndirectCommand
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 3)	// 11:ProcessedIndirectCommandCounter
+		.Add32BitConstant(D3D12_SHADER_VISIBILITY_ALL, 0, sizeof(CullingConstantsData) / sizeof(uint32_t))	// 0:Constant
+		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 1)															// 1:Frustum
+		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 2)															// 2:ViewProjection
+		.AddCBuffer(D3D12_SHADER_VISIBILITY_ALL, 3)															// 3:CameraPosition
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)				// 4:Object
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 1)				// 5:AABB
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 2)				// 6:Mesh
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 3)				// 7:HiZTexture
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)				// 8:ObjectState
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 1)				// 9:IndirectCommandState
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 2)				// 10:ProcessedIndirectCommand
+		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 3)				// 11:ProcessedIndirectCommandCounter
 		.AddSampler(D3D12_FILTER_MIN_MAG_MIP_POINT, D3D12_TEXTURE_ADDRESS_MODE_CLAMP, D3D12_COMPARISON_FUNC_NEVER, D3D12_FLOAT32_MAX, 0, D3D12_SHADER_VISIBILITY_ALL)	// Samplerを追加
 		.Create(logStream, device_);
 	Logger::Log(logStream, "Create MeshCullingRootSignature\n");

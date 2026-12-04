@@ -1,5 +1,6 @@
 #pragma once
 #include "BaseScene.h"
+#include <queue>
 
 /// @brief サンプルシーン
 class SampleScene : public BaseScene {

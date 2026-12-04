@@ -7,6 +7,7 @@
 #include "Interpolation.h"
 #include "Random.h"
 #include "Logger.h"
+#include <numbers>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -16,12 +17,12 @@ Primitive TreeGenerator::Generate(const TreeConfig &tree) {
 	branches_.clear();
 	branchGrid_.clear();
 	gridCellSize_ = tree.influenceRadius;
+	GenerateLeaves(tree.crown, tree.leafCount, tree.randomSeed);
 	GenerateRootBranch();
 	GenerateTrunk(tree.trunkHeight, tree.branchLength);
 	uint32_t noProgressCount = 0;
 	size_t previousLeafCount = leaves_.size();
 	uint32_t iteration = 0;
-	timer_.Begin();
 	while (!leaves_.empty() && (tree.maxIterations == 0 || iteration < tree.maxIterations) && (tree.maxBranches == 0 || branches_.size() < tree.maxBranches)) {
 		++iteration;
 		FindClosestBranch(tree.influenceRadius, tree.killRadius, tree.crown);
@@ -38,40 +39,66 @@ Primitive TreeGenerator::Generate(const TreeConfig &tree) {
 			break;
 		}
 	}
-	timer_.End();
-	Logger::Log(*logStream_, "Branch generation time: " + std::to_string(timer_.GetMs()) + " ms\n");
 	Logger::Log(*logStream_, "Number of branches: " + std::to_string(branches_.size()) + "\n");
-	timer_.Begin();
 	CalculateRadius(branches_.front().get(), tree);
-	timer_.End();
-	Logger::Log(*logStream_, "Calculate radius time: " + std::to_string(timer_.GetMs()) + " ms\n");
-	timer_.Begin();
-	timer_.End();
-	Logger::Log(*logStream_, "Create branch time: " + std::to_string(timer_.GetMs()) + " ms\n");
+	CreateBranchFrame();
 	return primitiveGenerator_->CreateTree("TreeMesh" + std::to_string(treeMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
 }
 
-void TreeGenerator::GenerateLeaves(const TreeConfig &tree) {
-	if (tree.randomSeed == 0) {
-		randomEngine_.seed(std::random_device{}());
-	} else {
-		randomEngine_.seed(tree.randomSeed);
+LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
+	LeafTransform leafTransform;
+	if (branchIndex >= branches_.size()) {
+		return leafTransform;
 	}
 
-	timer_.Begin();
+	const Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
+	const Branch *branch = branches_[branchIndex].get();
+	const BranchFrame &branchFrame = branchFrames_[branchIndex];
+
+	// 枝の周囲に葉を配置する方向
+	float angle = Random::Generate(0.0f, 2.0f * std::numbers::pi_v<float>);
+
+	// 葉の方向（枝の周囲の円周上の点）
+	Vector3 leafDirection = (branchFrame.right * std::cos(angle) + branchFrame.up * std::sin(angle)).normalized();
+
+	// 葉の傾き
+	float tiltAngle = Random::Generate(-std::numbers::pi_v<float> / 6.0f, std::numbers::pi_v<float> / 6.0f);
+
+	// 葉の長手方向
+	Vector3 leafLongAxis = (leafDirection * std::cos(tiltAngle) + branchFrame.tangent * std::sin(tiltAngle)).normalized();
+
+	// 葉の横方向
+	Vector3 leafSide = leafLongAxis.cross(branchFrame.tangent).normalized();
+
+	// 葉の表面法線
+	Vector3 leafNormal = leafSide.cross(leafLongAxis).normalized();
+
+	// 葉の位置と回転
+	leafTransform.position = branch->position + leafDirection * (branch->radius + 0.05f);
+	leafTransform.rotation = Quaternion::LookRotation(leafNormal, leafSide);
+	return leafTransform;
+}
+
+void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, uint32_t randomSeed) {
+	if (randomSeed == 0) {
+		randomEngine_.seed(std::random_device{}());
+	} else {
+		randomEngine_.seed(randomSeed);
+	}
+
 	leaves_.clear();
-	leaves_.reserve(tree.leafCount);
-	for (uint32_t i = 0; i < tree.leafCount; i++) {
+	leaves_.reserve(leafCount);
+	for (uint32_t i = 0; i < leafCount; i++) {
 		Leaf leaf;
 		while (true) {
-			Vector3 distance = Random::Generate(randomEngine_, -tree.crown.radius, tree.crown.radius);
-			float x = distance.x / tree.crown.radius.x;
-			float y = distance.y / tree.crown.radius.y;
-			float z = distance.z / tree.crown.radius.z;
+			Vector3 distance = Random::Generate(randomEngine_, -crown.radius, crown.radius);
+			float x = distance.x / crown.radius.x;
+			float y = distance.y / crown.radius.y;
+			float z = distance.z / crown.radius.z;
 			float radial = std::sqrt(x * x + z * z);
 			float envelope = 1.0f;
 			bool signedEnvelope = false;
-			switch (tree.crown.shape) {
+			switch (crown.shape) {
 				case CrownShape::Sphere:
 				case CrownShape::Ellipsoid:
 					envelope = x * x + y * y + z * z;
@@ -99,19 +126,17 @@ void TreeGenerator::GenerateLeaves(const TreeConfig &tree) {
 					signedEnvelope = true;
 					break;
 			}
-			if ((signedEnvelope ? envelope <= 0.0f : envelope <= 1.0f) && Random::Generate(randomEngine_, 0.0f, 1.0f) <= 1.0f - tree.crown.topBias * (1.0f - (y + 0.5f))) {
-				if (Random::Generate(randomEngine_, 0.0f, 1.0f) < tree.crown.surfaceBias) {
-					Vector3 normal{ distance.x / (tree.crown.radius.x * tree.crown.radius.x), distance.y / (tree.crown.radius.y * tree.crown.radius.y), distance.z / (tree.crown.radius.z * tree.crown.radius.z) };
-					distance += normal.normalized() * (Random::Generate(randomEngine_, 0.0f, 0.1f) * std::min(tree.crown.radius.x, tree.crown.radius.z));
+			if ((signedEnvelope ? envelope <= 0.0f : envelope <= 1.0f) && Random::Generate(randomEngine_, 0.0f, 1.0f) <= 1.0f - crown.topBias * (1.0f - (y + 0.5f))) {
+				if (Random::Generate(randomEngine_, 0.0f, 1.0f) < crown.surfaceBias) {
+					Vector3 normal{ distance.x / (crown.radius.x * crown.radius.x), distance.y / (crown.radius.y * crown.radius.y), distance.z / (crown.radius.z * crown.radius.z) };
+					distance += normal.normalized() * (Random::Generate(randomEngine_, 0.0f, 0.1f) * std::min(crown.radius.x, crown.radius.z));
 				}
-				leaf.position = tree.crown.center + distance;
+				leaf.position = crown.center + distance;
 				break;
 			}
 		};
 		leaves_.emplace_back(leaf);
 	}
-	timer_.End();
-	Logger::Log(*logStream_, "Leaf generation time: " + std::to_string(timer_.GetMs()) + " ms\n");
 	Logger::Log(*logStream_, "Number of leaves: " + std::to_string(leaves_.size()) + "\n");
 }
 
@@ -209,13 +234,18 @@ void TreeGenerator::GrowBranches(float branchLength, uint32_t maxBranches) {
 		if (maxBranches != 0 && branches_.size() + newBranches.size() >= maxBranches) {
 			break;
 		}
-		if (branch->growCount == 0) {
+
+		if (branch->growCount == 0 || (branch->direction + branch->growDirection).lengthSquare() < std::numeric_limits<float>::epsilon()) {
 			continue;
 		}
 
 		auto child = std::make_unique<Branch>();
 		child->direction = (branch->direction + branch->growDirection).normalized();
 		child->position = branch->position + child->direction * branchLength;
+		if (HasDuplicateChild(branch.get(), child->position)) {
+			continue;
+		}
+
 		child->parent = branch.get();
 		child->generation = branch->generation + 1;
 		branch->children.emplace_back(child.get());
@@ -268,6 +298,15 @@ GridCell TreeGenerator::GetGridCell(const Vector3 &position) const {
 void TreeGenerator::AddBranchToGrid(Branch *branch) {
 	GridCell cell = GetGridCell(branch->position);
 	branchGrid_[cell].emplace_back(branch);
+}
+
+bool TreeGenerator::HasDuplicateChild(const Branch *parent, const Vector3 &childPosition) const {
+	for (const Branch *child : parent->children) {
+		if ((child->position - childPosition).lengthSquare() < std::numeric_limits<float>::epsilon()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 BranchMesh TreeGenerator::CreateBranchMesh() {
@@ -334,6 +373,65 @@ float TreeGenerator::ApproximateHermiteLength(const Vector3 &startPosition, cons
 		previous = current;
 	}
 	return length;
+}
+
+void TreeGenerator::CreateBranchFrame() {
+	branchFrames_.resize(branches_.size());
+	std::unordered_map<const Branch *, uint32_t> branchIndices;
+	for (uint32_t i = 0; i < branches_.size(); ++i) {
+		branchIndices.emplace(branches_[i].get(), i);
+	}
+
+	for (uint32_t i = 0; i < branches_.size(); ++i) {
+		const Branch *branch = branches_[i].get();
+		if (branch->parent) {
+			uint32_t parentIndex = branchIndices[branch->parent];
+			branchFrames_[i] = TransportFrame(branchFrames_[parentIndex], branch->direction);
+		} else {
+			Vector3 branchDirection = branch->direction;
+			// 最初の枝の方向がほぼ上方向の場合、右方向をX軸に設定する
+			Vector3 worldUp = { 0.0f, 1.0f, 0.0f };
+			if (std::abs(branchDirection.dot(worldUp)) > 0.99f) {
+				worldUp = { 1.0f, 0.0f, 0.0f };
+			}
+			Vector3 branchRight = branchDirection.cross(worldUp).normalized();
+			Vector3 branchUp = branchRight.cross(branchDirection).normalized();
+			branchFrames_[i] = BranchFrame{ .tangent = branchDirection, .right = branchRight, .up = branchUp };
+		}
+	}
+}
+
+BranchFrame TreeGenerator::TransportFrame(const BranchFrame &previous, const Vector3 &tangent) {
+	Vector3 t0 = previous.tangent;
+	Vector3 t1 = tangent.normalized();
+	Vector3 axis = t0.cross(t1);
+	float sinAngle = axis.length();
+	float cosAngle = std::clamp(t0.dot(t1), -1.0f, 1.0f);
+	BranchFrame result;
+	result.tangent = t1;
+	if (sinAngle < 1e-6f) {
+		if (cosAngle > 0.0f) {
+			// ほぼ同じ方向の場合、前のフレームをそのまま使用
+			result.right = previous.right;
+			result.up = previous.up;
+		} else {
+			// ほぼ逆方向の場合、前のフレームの上を反転
+			result.right = previous.right;
+			result.up = -previous.up;
+		}
+	} else {
+		// 回転軸を正規化して回転角を計算
+		axis /= sinAngle;
+		float angle = std::atan2(sinAngle, cosAngle);
+		Quaternion rotation = Quaternion::MakeRotateAxisAngleQuaternion(axis, angle);
+		result.right = rotation.RotateVector(previous.right);
+		result.up = rotation.RotateVector(previous.up);
+	}
+
+	// 直交性を補正
+	result.right = (result.right - result.tangent * result.right.dot(result.tangent)).normalized();
+	result.up = result.right.cross(result.tangent).normalized();
+	return result;
 }
 
 void TreeConfigInspector::Draw([[maybe_unused]] uint32_t entity) {

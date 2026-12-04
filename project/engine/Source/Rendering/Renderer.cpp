@@ -18,6 +18,7 @@
 #include "Texture.h"
 #include "SkinCluster.h"
 #include "Model.h"
+#include "Primitive.h"
 #include "Sprite.h"
 #include "Particle.h"
 #include "Camera.h"
@@ -38,12 +39,13 @@ using namespace StringConverter;
 
 namespace {
 	std::array<uint32_t, static_cast<uint32_t>(MeshType::kCountOfMeshType)> pixColors = {
-		PIX_COLOR(255, 0, 0),	// MeshType::kModel
-		PIX_COLOR(255, 255, 0),	// MeshType::kPlane
-		PIX_COLOR(255, 0, 255),	// MeshType::kBox
-		PIX_COLOR(0, 255, 0),	// MeshType::kRing
-		PIX_COLOR(0, 255, 255),	// MeshType::kCylinder
-		PIX_COLOR(255, 255, 255)	// MeshType::kTree
+		PIX_COLOR(255, 0, 0),		// MeshType::kModel
+		PIX_COLOR(255, 255, 0),		// MeshType::kPlane
+		PIX_COLOR(255, 0, 255),		// MeshType::kBox
+		PIX_COLOR(0, 255, 0),		// MeshType::kRing
+		PIX_COLOR(0, 255, 255),		// MeshType::kCylinder
+		PIX_COLOR(255, 255, 255),	// MeshType::kTree
+		PIX_COLOR(128, 255, 128),	// MeshType::kLeaf
 	};
 
 	// メッシュタイプ名リスト
@@ -53,7 +55,8 @@ namespace {
 		"Box",
 		"Ring",
 		"Cylinder",
-		"Tree"
+		"Tree",
+		"Leaf"
 	};
 
 	// ブレンドモード名リスト
@@ -256,6 +259,10 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	Microsoft::WRL::ComPtr<IDxcBlob> raymarchingPSBlob = PipelineState::CompileShader(logStream, L"resources/shaders/Raymarching.PS.hlsl", L"ps_6_0", dxcUtils, dxcCompiler, includeHandler);
 	assert(raymarchingPSBlob);
 
+	// 葉のシェーダーのコンパイル
+	Microsoft::WRL::ComPtr<IDxcBlob> leafPSBlob = PipelineState::CompileShader(logStream, L"resources/shaders/Leaf.PS.hlsl", L"ps_6_0", dxcUtils, dxcCompiler, includeHandler);
+	assert(leafPSBlob);
+
 	// スキニングのシェーダーのコンパイル
 	Microsoft::WRL::ComPtr<IDxcBlob> skinningCSBlob = PipelineState::CompileShader(logStream, L"resources/shaders/Skinning.CS.hlsl", L"cs_6_0", dxcUtils, dxcCompiler, includeHandler);
 	assert(skinningCSBlob);
@@ -337,16 +344,18 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	}
 
 	// メッシュ描画設定の設定
-	SetMeshRenderConfig(MeshType::kModel, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = object3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kPlane, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = object3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kBox, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = object3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kRing, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = ringObject3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kCylinder, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = object3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kTree, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kModel, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kPlane, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kBox, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kRing, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = ringObject3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kCylinder, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kTree, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kLeaf, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = leafPSBlob.Get(), .rootSignature = object3dRootSignature_ });
 
 	// Mesh用パイプラインステートの生成
 	for (size_t i = 0; i < static_cast<size_t>(MeshType::kCountOfMeshType); i++) {
 		for (size_t j = 0; j < static_cast<size_t>(BlendMode::kCountOfBlendMode); j++) {
+			IDxcBlob *psBlob = meshRenderConfig_[i].psBlob;
 			meshPipelineState_[i][j] = PipelineState()
 				.AddInput("POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT)	// 頂点座標
 				.AddInput("TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT)			// テクスチャ座標
@@ -356,7 +365,7 @@ void Renderer::Initialize(std::ofstream &logStream) {
 				.SetRasterizer(meshRenderConfig_[i].rasterizerDesc)											// RasterizerState
 				.SetDepthState(writeLessEqualDepthStencilDesc)												// DepthStencilState
 				.SetVertexShader(object3dVSBlob->GetBufferPointer(), object3dVSBlob->GetBufferSize())		// 頂点シェーダー
-				.SetPixelShader(object3dPSBlob->GetBufferPointer(), object3dPSBlob->GetBufferSize())		// ピクセルシェーダー
+				.SetPixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize())						// ピクセルシェーダー
 				.SetPrimitiveTopologyType(D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE)							// プリミティブトポロジー
 				.Create(device_->GetDevice(), meshRenderConfig_[i].rootSignature);
 			const std::string logMessage = "Create MeshPipelineState : " + blendModeNames[j] + " " + meshTypeNames[i] + "\n";
@@ -372,6 +381,7 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	SetMeshParticleRenderConfig(MeshType::kRing, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = ringParticleRootSignature_ });
 	SetMeshParticleRenderConfig(MeshType::kCylinder, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
 	SetMeshParticleRenderConfig(MeshType::kTree, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
+	SetMeshParticleRenderConfig(MeshType::kLeaf, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
 
 	// MeshParticle用パイプラインステートの生成
 	for (size_t i = 0; i < static_cast<size_t>(MeshType::kCountOfMeshType); i++) {
@@ -938,7 +948,7 @@ void Renderer::MeshCulling() {
 	// リソースバインディング
 	commandList_->SetComputeRoot32BitConstants(0, sizeof(CullingConstantsData) / sizeof(uint32_t), &cullingConstantsData, 0);
 	world_->GetConstantBuffer(ConstantBufferType::kFrustum)->BindToCompute(1, 0);
-	world_->GetConstantBuffer(ConstantBufferType::kViewProjection)->BindToCompute(2, 1);
+	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToCompute(2, 1);
 	world_->GetConstantBuffer(ConstantBufferType::kCameraPosition)->BindToCompute(3, 0);
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, world_->GetStructuredBufferHandle(StructuredBufferType::kCullingObjectData));
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(5, world_->GetAABBSRVHandle());
@@ -1044,20 +1054,24 @@ void Renderer::Footprint() {
 	footprintManager_->RemoveOnceFootprint();
 
 	uint32_t footprintMapCounter = 0;
-	registry_->ForEach<Model, FootprintMap>([&](uint32_t entity, Model *model, FootprintMap *footprintMap) {
-		// モデルアセットの取得
-		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
+	registry_->ForEach<FootprintMap>([&](uint32_t entity, FootprintMap *footprintMap) {
+		std::string textureFilePath;
+		if (auto model = registry_->GetComponent<Model>(entity)) {
+			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
+			textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
+			textureFilePath = primitive->textureFilePath;
+		}
 
-		// フットプリントマップテクスチャをUAVに遷移
-		textureManager_->GetTextureResource(modelAsset->modelData.materials.back().textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 		// ゲーム終了時はUAVをクリア
 		if (isGameFinished_) {
 			float clearColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 			commandList_->ClearUnorderedAccessViewFloat(
-				gpuCbvSrvUavDescriptorHeap_->GetGPUDescriptorHandle(textureManager_->GetTextureWriteHandle(modelAsset->modelData.materials.back().textureFilePath)),
-				cpuCbvSrvUavDescriptorHeap_->GetCPUDescriptorHandle(textureManager_->GetTextureWriteHandle(modelAsset->modelData.materials.back().textureFilePath)),
-				textureManager_->GetTextureResource(modelAsset->modelData.materials.back().textureFilePath)->GetResource(),
+				gpuCbvSrvUavDescriptorHeap_->GetGPUDescriptorHandle(textureManager_->GetTextureWriteHandle(textureFilePath)),
+				cpuCbvSrvUavDescriptorHeap_->GetCPUDescriptorHandle(textureManager_->GetTextureWriteHandle(textureFilePath)),
+				textureManager_->GetTextureResource(textureFilePath)->GetResource(),
 				clearColor,
 				0,
 				nullptr
@@ -1067,11 +1081,11 @@ void Renderer::Footprint() {
 
 		// フットプリント用CBVを設定
 		world_->GetConstantBuffer(ConstantBufferType::kFootprintMap)->BindToCompute(0, footprintMapCounter);
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, textureManager_->GetTextureWriteHandle(modelAsset->modelData.materials.back().textureFilePath));
+		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, textureManager_->GetTextureWriteHandle(textureFilePath));
 
 		// ルートパラメータに基点座標を設定
-		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(modelAsset->modelData.materials.back().textureFilePath).Width) + 31) / 32;
-		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(modelAsset->modelData.materials.back().textureFilePath).Height) + 31) / 32;
+		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Width) + 31) / 32;
+		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Height) + 31) / 32;
 		if (groupsZ > 0) {
 			commandList_->Dispatch(groupsX, groupsY, groupsZ);
 		} else {
@@ -1079,7 +1093,7 @@ void Renderer::Footprint() {
 		}
 
 		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(modelAsset->modelData.materials.back().textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		footprintMapCounter++;
 		}, exclude<Disabled>());
 }
@@ -1089,24 +1103,29 @@ void Renderer::LoadResultMap() {
 	commandList_->SetComputeRootSignature(footprintMapRootSignature_);
 	commandList_->SetPipelineState(footprintMapPipelineState_.Get());
 
-	registry_->ForEach<Model, FootprintMap>([&](uint32_t entity, Model *model, FootprintMap *footprintMap) {
-		// モデルアセットの取得
-		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
+	registry_->ForEach<FootprintMap>([&](uint32_t entity, FootprintMap *footprintMap) {
+		std::string textureFilePath;
+		if (auto model = registry_->GetComponent<Model>(entity)) {
+			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
+			textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
+			textureFilePath = primitive->textureFilePath;
+		}
 
 		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(modelAsset->modelData.materials.back().textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
 		// フットプリント用CBVを設定
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, textureManager_->GetTextureReadHandle(modelAsset->modelData.materials.back().textureFilePath));
+		gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, textureManager_->GetTextureReadHandle(textureFilePath));
 		gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetFootprintMapHandle());
 
 		// ルートパラメータに基点座標を設定
-		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(modelAsset->modelData.materials.back().textureFilePath).Width) + 31) / 32;
-		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(modelAsset->modelData.materials.back().textureFilePath).Height) + 31) / 32;
+		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Width) + 31) / 32;
+		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Height) + 31) / 32;
 		commandList_->Dispatch(groupsX, groupsY, 1);
 
 		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(modelAsset->modelData.materials.back().textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}, exclude<Disabled>());
 }
 
@@ -1243,7 +1262,7 @@ void Renderer::DrawMesh(uint32_t cameraBufferLocationIndex) {
 		commandList_->SetGraphicsRootSignature(meshRenderConfig_[i].rootSignature);
 
 		// メッシュの共通のCBV・SRVを設定
-		world_->GetConstantBuffer(ConstantBufferType::kViewProjection)->BindToGraphics(0, cameraBufferLocationIndex);
+		world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(0, cameraBufferLocationIndex);
 		world_->GetConstantBuffer(ConstantBufferType::kCameraPosition)->BindToGraphics(2, 0);
 		world_->GetConstantBuffer(ConstantBufferType::kDirectionalLight)->BindToGraphics(3, 0);
 		LightData lightData = {
@@ -1290,10 +1309,10 @@ void Renderer::DrawParticle(uint32_t cameraBufferLocationIndex) {
 		PIXBeginEvent(commandList_, pixColors[i], ConvertString(label).c_str());
 
 		// Particle用ルートシグネチャの設定
-		commandList_->SetGraphicsRootSignature(static_cast<MeshType>(i) == MeshType::kRing ? ringParticleRootSignature_ : particleRootSignature_);
+		commandList_->SetGraphicsRootSignature(meshParticleRenderConfig_[i].rootSignature);
 
-		// パーティクルのビューごとのデータのCBVを設定
-		world_->GetConstantBuffer(ConstantBufferType::kParticlePerView)->BindToGraphics(0, cameraBufferLocationIndex - 1);
+		// ビュー単位データのCBVを設定
+		world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(0, cameraBufferLocationIndex);
 
 		// パーティクルのテクスチャのSRVを設定
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(3, 0);
@@ -1348,7 +1367,7 @@ void Renderer::DrawSkybox(uint32_t cameraBufferLocationIndex) {
 	commandList_->SetPipelineState(skyboxPipelineState_.Get());
 
 	// スカイボックスのCBVを設定
-	world_->GetConstantBuffer(ConstantBufferType::kViewProjection)->BindToGraphics(1, cameraBufferLocationIndex);
+	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(1, cameraBufferLocationIndex);
 
 	// スカイボックスの描画
 	registry_->ForEach<Skybox>([&](uint32_t entity, Skybox *skybox) {
@@ -1365,7 +1384,7 @@ void Renderer::DrawSoftBody(uint32_t cameraBufferLocationIndex) {
 
 	commandList_->SetPipelineState(softBodyPipelineState_.Get());
 
-	world_->GetConstantBuffer(ConstantBufferType::kViewProjection)->BindToGraphics(0, cameraBufferLocationIndex);
+	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(0, cameraBufferLocationIndex);
 
 	registry_->ForEach<Model, SoftBodyDataForCPU>([&](uint32_t entity, Model *model, SoftBodyDataForCPU *softBodyData) {
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
@@ -1455,7 +1474,7 @@ void Renderer::DrawLine(uint32_t cameraBufferLocationIndex) {
 	commandList_->SetPipelineState(linePipelineState_.Get());
 
 	// ラインのビュープロジェクションのCBVを設定
-	world_->GetConstantBuffer(ConstantBufferType::kViewProjection)->BindToGraphics(0, cameraBufferLocationIndex);
+	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(0, cameraBufferLocationIndex);
 
 	// ラインのSRVを設定
 	gpuCbvSrvUavDescriptorHeap_->BindToGraphics(1, world_->GetStructuredBufferHandle(StructuredBufferType::kLine));

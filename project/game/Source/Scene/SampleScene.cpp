@@ -23,16 +23,16 @@ void SampleScene::OnUpdate(float deltaTime) {
 
 	// テストシーンへの切り替え
 	if (input->IsPressKey(DIK_1)) {
-		sceneManager->SetNextScene(new TestScene());
+		sceneManager->SetNextScene(std::make_unique<TestScene>());
 	}
 
 	// サンプルシーンへの切り替え
 	if (input->IsPressKey(DIK_2)) {
-		sceneManager->SetNextScene(new SampleScene());
+		sceneManager->SetNextScene(std::make_unique<SampleScene>());
 	}
 
 	// ゲームシーンへの切り替え
 	if (input->IsPressKey(DIK_3)) {
-		sceneManager->SetNextScene(new GameScene());
+		sceneManager->SetNextScene(std::make_unique<GameScene>());
 	}
 }

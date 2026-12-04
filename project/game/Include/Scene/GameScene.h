@@ -23,4 +23,7 @@ public:
 private:
 	std::unique_ptr<Player> player_;		// プレイヤー
 	std::unique_ptr<CameraController> cameraController_;	// カメラコントローラー
+	const float kFieldWidth = 512.0f;	// フィールドの幅
+	const float kFieldHeight = 512.0f;	// フィールドの高さ
+	const float kMinIntervalRadius = 16.0f;	// サンプル間の最小間隔半径
 };

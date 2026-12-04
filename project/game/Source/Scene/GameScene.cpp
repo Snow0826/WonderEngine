@@ -38,7 +38,7 @@ void GameScene::OnInitialize() {
 	std::ofstream *logStream = sceneManager->GetLogStream();
 	Input *input = sceneManager->GetInput();
 	PoissonDiskSampler sampler;
-	std::vector<Vector2> samples = sampler.Generate(512.0f, 512.0f, 16.0f);
+	std::vector<Vector2> samples = sampler.Generate(kFieldWidth, kFieldHeight, kMinIntervalRadius);
 
 	// ジェネレーターの初期化
 	PrimitiveGenerator primitiveGenerator{ meshManager, textureManager };
@@ -54,14 +54,14 @@ void GameScene::OnInitialize() {
 	CPUTimer treeTimer;
 	treeTimer.Begin();
 	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Cedar);
-	treeConfig.killRadius = 0.84f;
+	treeConfig.killRadius *= 1.5f;
 	treeGenerator->GenerateLeaves(treeConfig);
 	const Primitive treePrimitive = treeGenerator->Generate(treeConfig);
 	treeTimer.End();
 	Logger::Log(*logStream, "Tree generation time: " + std::to_string(treeTimer.GetMs()) + " ms\n");
 
 	for (const Vector2 &sample : samples) {
-		const Vector3 treePosition = { sample.x - 256.0f, 0.0f, sample.y - 256.0f };
+		const Vector3 treePosition = { sample.x - kFieldWidth / 2.0f, 0.0f, sample.y - kFieldHeight / 2.0f };
 		treeEntityManager->CreateEntity(treePrimitive, treePosition);
 	}
 	Logger::Log(*logStream, "TreeCount: " + std::to_string(samples.size()) + "\n");
@@ -91,17 +91,17 @@ void GameScene::OnUpdate(float deltaTime) {
 
 	// テストシーンへの切り替え
 	if (input->IsPressKey(DIK_1)) {
-		sceneManager->SetNextScene(new TestScene());
+		sceneManager->SetNextScene(std::make_unique<TestScene>());
 	}
 
 	// サンプルシーンへの切り替え
 	if (input->IsPressKey(DIK_2)) {
-		sceneManager->SetNextScene(new SampleScene());
+		sceneManager->SetNextScene(std::make_unique<SampleScene>());
 	}
 
 	// ゲームシーンへの切り替え
 	if (input->IsPressKey(DIK_3)) {
-		sceneManager->SetNextScene(new GameScene());
+		sceneManager->SetNextScene(std::make_unique<GameScene>());
 	}
 
 	// メインカメラの更新

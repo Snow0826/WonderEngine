@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "SpotLight.h"
 #include "EntityComponentSystem.h"
 

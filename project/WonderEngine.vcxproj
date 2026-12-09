@@ -76,7 +76,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;USE_IMGUI;DRAW_LINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;USE_IMGUI;DRAW_LINE;NOMINMAX;USE_PIX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /D _AMD64_ %(AdditionalOptions)</AdditionalOptions>
@@ -103,7 +103,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;NOMINMAX;USE_PIX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /D _AMD64_ %(AdditionalOptions)</AdditionalOptions>
@@ -131,7 +131,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_WINDOWS;USE_IMGUI;DRAW_LINE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_WINDOWS;USE_IMGUI;DRAW_LINE;NOMINMAX;USE_PIX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /D _AMD64_ %(AdditionalOptions)</AdditionalOptions>
@@ -156,6 +156,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="engine\Source\Component\InstanceData.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\DepthBasedOutlineEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\DissolveEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\BoxFilterEffect.cpp" />
@@ -227,7 +228,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="engine\Source\Rendering\DebugRenderer\FrustumRenderer.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\FullScreenEffect.cpp" />
     <ClCompile Include="game\Source\Scene\GameScene.cpp" />
-    <ClCompile Include="engine\Source\Component\InstanceAllocator.cpp" />
     <ClCompile Include="engine\Source\Utilities\GPUTimer.cpp" />
     <ClCompile Include="game\Source\Model\GroundFactory.cpp" />
     <ClCompile Include="game\Source\System\CameraController.cpp" />
@@ -251,7 +251,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="engine\Source\Component\SoftBody.cpp" />
     <ClCompile Include="game\Source\Model\Player.cpp" />
     <ClCompile Include="engine\Source\System\PoissonDiskSampler.cpp" />
-    <ClCompile Include="engine\Source\System\TreeEntityManager.cpp" />
+    <ClCompile Include="engine\Source\System\EntityManager.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\PostEffectRenderer.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\VignetteEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\NoiseEffect.cpp" />
@@ -260,6 +260,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="game\Source\Scene\TestScene.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="engine\Include\Component\InstanceData.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\DepthBasedOutlineEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\DissolveEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\BoxFilterEffect.h" />
@@ -268,6 +269,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\Include\Math\Interpolation.h" />
     <ClInclude Include="engine\Include\System\CollisionSystem.h" />
     <ClInclude Include="engine\Include\Component\MeshType.h" />
+    <ClInclude Include="engine\Include\System\GPUDataPool.h" />
     <ClInclude Include="engine\Include\System\HierarchyWindow.h" />
     <ClInclude Include="engine\Include\System\ComponentDrawerRegistry.h" />
     <ClInclude Include="engine\Include\System\InspectorWindow.h" />
@@ -351,13 +353,13 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\Include\System\SceneViewWindow.h" />
     <ClInclude Include="engine\Include\System\TransformManipulator.h" />
     <ClInclude Include="engine\Include\Asset\SkinCluster.h" />
-    <ClInclude Include="engine\Include\Component\InstanceAllocator.h" />
+    <ClInclude Include="engine\Include\System\IndexAllocator.h" />
     <ClInclude Include="engine\Include\Utilities\GPUTimer.h" />
     <ClInclude Include="engine\Include\Component\SoftBody.h" />
     <ClInclude Include="game\Include\Model\GroundFactory.h" />
     <ClInclude Include="game\Include\System\CameraController.h" />
     <ClInclude Include="engine\Include\System\PoissonDiskSampler.h" />
-    <ClInclude Include="engine\Include\System\TreeEntityManager.h" />
+    <ClInclude Include="engine\Include\System\EntityManager.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\PostEffectRenderer.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\GrayscaleEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\VignetteEffect.h" />

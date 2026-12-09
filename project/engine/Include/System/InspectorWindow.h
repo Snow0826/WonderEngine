@@ -13,7 +13,8 @@ public:
 	/// @param componentDrawerRegistry コンポーネント描画関数レジストリ
 	/// @param selection 選択コンテキスト
 	InspectorWindow(Registry *registry, ComponentDrawerRegistry *componentDrawerRegistry, SelectionContext *selection)
-		: registry_(registry), componentDrawerRegistry_(componentDrawerRegistry), selection_(selection) {}
+		: registry_(registry), componentDrawerRegistry_(componentDrawerRegistry), selection_(selection) {
+	}
 
 	/// @brief 描画
 	void Draw();

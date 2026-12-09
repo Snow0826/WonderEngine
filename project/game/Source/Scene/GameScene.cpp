@@ -10,8 +10,9 @@
 #include "Player.h"
 #include "CameraController.h"
 #include "Primitive.h"
+#include "Texture.h"
 #include "TreeSpeciesDatabase.h"
-#include "TreeEntityManager.h"
+#include "EntityManager.h"
 #include "PoissonDiskSampler.h"
 #include "DebugCamera.h"
 #include "DirectionalLight.h"
@@ -29,10 +30,10 @@ void GameScene::OnInitialize() {
 	// マネージャーの取得
 	SceneManager *sceneManager = GetSceneManager();
 	Registry *registry = GetRegistry();
-	InstanceAllocator *instanceAllocator = GetInstanceAllocator();
 	FootprintManager *footprintManager = GetFootprintManager();
 	TreeGenerator *treeGenerator = GetTreeGenerator();
-	TreeEntityManager *treeEntityManager = GetTreeEntityManager();
+	EntityManager *entityManager = GetEntityManager();
+	GPUDataPools *gpuDataPools = sceneManager->GetGPUDataPools();
 	MeshManager *meshManager = sceneManager->GetMeshManager();
 	TextureManager *textureManager = sceneManager->GetTextureManager();
 	std::ofstream *logStream = sceneManager->GetLogStream();
@@ -41,14 +42,14 @@ void GameScene::OnInitialize() {
 	std::vector<Vector2> samples = sampler.Generate(kFieldWidth, kFieldHeight, kMinIntervalRadius);
 
 	// ジェネレーターの初期化
-	PrimitiveGenerator primitiveGenerator{ meshManager, textureManager };
+	PrimitiveGenerator primitiveGenerator{ meshManager };
 	SkyboxGenerator skyboxGenerator{ meshManager, textureManager };
 
 	// スカイボックスエンティティの作成
 	SkyboxFactory::Create(*registry, skyboxGenerator);
 
 	// 地面の作成
-	GroundFactory::Create(*registry, primitiveGenerator, *instanceAllocator);
+	GroundFactory::Create(*registry, primitiveGenerator, *textureManager, *gpuDataPools);
 
 	// 森の作成
 	uint32_t treeCount = 0;
@@ -63,28 +64,31 @@ void GameScene::OnInitialize() {
 		treePrimitives[i] = treeGenerator->Generate(treeConfig);
 		branchCounts[i] = treeGenerator->GetBranchCount();
 		for (uint32_t j = 0; j < branchCounts[i]; j++) {
-			for (uint32_t k = 0; k < kLeafPerBranch; k++) {
-				leafTransforms[i].emplace_back(treeGenerator->GetLeafTransform(j));
+			if (!treeGenerator->IsTrunk(j)) {
+				for (uint32_t k = 0; k < kLeafPerBranch; k++) {
+					leafTransforms[i].emplace_back(treeGenerator->GetLeafTransform(j));
+				}
 			}
 		}
 	}
 
+	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
+	uint32_t branchMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
+	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
+	uint32_t whiteMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
 	for (uint32_t i = 0; i < samples.size(); i++) {
 		const Vector3 treePosition = { samples[i].x - kFieldWidth / 2.0f, 0.0f, samples[i].y - kFieldHeight / 2.0f };
-		uint32_t treeEntity = treeEntityManager->CreateEntity(treePrimitives[i % kTreeSpeciesCount], treePosition);
+		uint32_t branchEntity = entityManager->CreateBranchEntity(treePrimitives[i % kTreeSpeciesCount], branchMaterialEntity, treePosition);
 		const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh" + std::to_string(treeCount++), "white8x8.png");
-		for (uint32_t j = 0; j < branchCounts[i % kTreeSpeciesCount]; j++) {
-			for (uint32_t k = 0; k < kLeafPerBranch; k++) {
-				LeafTransform leafTransform = leafTransforms[i % kTreeSpeciesCount][j * kLeafPerBranch + k];
-				treeEntityManager->CreateLeafEntity(treeEntity, leafPrimitive, treePosition + leafTransform.position, leafTransform.rotation, branchCounts[i % kTreeSpeciesCount] * kLeafPerBranch);
-			}
+		for (const LeafTransform &leafTransform : leafTransforms[i % kTreeSpeciesCount]) {
+			entityManager->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, treePosition + leafTransform.position, leafTransform.rotation, branchEntity, static_cast<uint32_t>(leafTransforms[i % kTreeSpeciesCount].size()));
 		}
 	}
 	Logger::Log(*logStream, "TreeCount: " + std::to_string(treeCount) + "\n");
 
 	// プレイヤーの初期化
-	player_ = std::make_unique<Player>(registry, instanceAllocator, footprintManager);
-	player_->Initialize();
+	player_ = std::make_unique<Player>(registry, footprintManager, gpuDataPools);
+	player_->Initialize(whiteMaterialEntity);
 	player_->SetCameraEntity(GetCameraEntity(CameraType::kMainCamera));
 
 	// カメラコントローラーの初期化

@@ -2,11 +2,14 @@
 #include "GameScene.h"
 #include "Renderer.h"
 #include "World.h"
+#include "GPUDataPool.h"
 #include "Audio.h"
 #include "Texture.h"
 #include "SkinCluster.h"
 #include "Model.h"
 #include "Particle.h"
+#include "Material.h"
+#include "InstanceData.h"
 #include "CPUTimer.h"
 #include "Logger.h"
 #include <cassert>
@@ -60,7 +63,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 
 	// モデルの読み込み
 	timer.Begin();
-	modelManager_ = std::make_unique<ModelManager>(textureManager_.get(), meshManager_.get(), skinClusterManager_.get(), logStream_);
+	modelManager_ = std::make_unique<ModelManager>(meshManager_.get(), skinClusterManager_.get(), logStream_);
 	modelManager_->LoadModel("sphere.obj");
 	skinClusterManager_->SetModelManager(modelManager_.get());
 	renderer_->SetModelManager(modelManager_.get());
@@ -80,6 +83,18 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	renderer_->SetWorld(world_.get());
 	timer.End();
 	Logger::Log(*logStream_, "Created World: " + std::to_string(timer.GetMs()) + " ms\n");
+
+	// GPUデータプール群の生成
+	timer.Begin();
+	constexpr uint32_t kMaxTransform = 3000000;	// 最大変換データ数
+	constexpr uint32_t kMaxMaterial = 10;		// 最大マテリアル数
+	gpuDataPools_ = std::make_unique<GPUDataPools>();
+	gpuDataPools_->transformDataPool = std::make_unique<GPUDataPool<TransformData>>(device, kMaxTransform, "Transform", *logStream);
+	gpuDataPools_->materialPool = std::make_unique<GPUDataPool<Material>>(device, kMaxMaterial, "Material", *logStream);
+	gpuDataPools_->instanceDataPool = std::make_unique<GPUDataPool<InstanceData>>(device, world_->GetMaxInstances(), "InstanceData", *logStream);
+	renderer_->SetGPUDataPools(gpuDataPools_.get());
+	timer.End();
+	Logger::Log(*logStream_, "Created GPUDataPools: " + std::to_string(timer.GetMs()) + " ms\n");
 
 	// 現在のシーンの初期化
 	currentScene_ = std::make_unique<GameScene>();

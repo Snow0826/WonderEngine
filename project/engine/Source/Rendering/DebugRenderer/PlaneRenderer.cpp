@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "PlaneRenderer.h"
 #include "EntityComponentSystem.h"
 #include "DebugRenderer.h"

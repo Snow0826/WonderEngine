@@ -4,6 +4,7 @@
 #include "PostEffect.h"
 #include "Vector2.h"
 #include "Vector4.h"
+#include "Quaternion.h"
 #include "Camera.h"
 #include <array>
 #include <vector>
@@ -72,7 +73,9 @@ struct CullingSubObjectData final {
 
 /// @brief カリングオブジェクトデータ(GPU)
 struct CullingObjectData final {
-	Matrix4x4 worldMatrix;	// ワールド行列
+	Vector3 scale = { 1.0f, 1.0f, 1.0f };	// スケール
+	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
+	Vector3 translate = { 0.0f, 0.0f, 0.0f };	// 平行移動
 	CullingMeshData cullingMeshData;	// カリングメッシュデータ
 	uint32_t instanceIndex = 0;	// インスタンスインデックス
 	uint32_t useCulling = 0;	// カリングを使用するか
@@ -129,15 +132,6 @@ struct IndirectCommandState final {
 	uint32_t currentOffset = 0;
 	uint32_t instanceOffset = 0;
 };
-
-/// @brief テクスチャデータ
-struct TextureData final {
-	uint32_t textureHandle = 0;	// テクスチャハンドル
-	bool enableMipMaps = true;	// ミップマップ有効フラグ
-};
-
-/// @brief テクスチャデータが変更されたフラグ
-struct DirtyTextureData final {};
 
 /// @brief ライトデータ
 struct LightData final {
@@ -275,9 +269,6 @@ enum class ConstantBufferType {
 
 /// @brief 構造化バッファの種類
 enum class StructuredBufferType {
-	kInstanceData,					// インスタンスデータ
-	kMaterial,						// マテリアル
-	kTextureData,					// テクスチャデータ
 	kLine,							// ライン
 	kPointLight,					// 点光源
 	kSpotLight,						// スポットライト
@@ -303,8 +294,6 @@ namespace Rendering {
 }
 struct PointLight;
 struct SpotLight;
-struct TransformationMatrix;
-struct Material;
 
 /// @brief ワールド
 class World final {
@@ -341,6 +330,10 @@ public:
 	/// @param data コピーするデータ
 	/// @param size データの大きさ
 	void CopyLineData(const Rendering::Line *data, size_t size);
+
+	/// @brief 最大インスタンス数を取得
+	/// @return 最大インスタンス数
+	constexpr uint32_t GetMaxInstances() const { return kMaxInstances; }
 
 	/// @brief キューあたりの最大コマンド数を取得
 	/// @return キューあたりの最大コマンド数
@@ -543,7 +536,8 @@ private:
 	static inline constexpr uint32_t kMaxSpotLight = 1;					// 最大スポットライト数
 	static inline constexpr uint32_t kMaxSdBoxData = 1;					// 最大ボックスSDF数
 	static inline constexpr uint32_t kMaxSdSphereData = 1;				// 最大球状SDF数
-	static inline constexpr uint32_t kMaxObject = 10000000;				// 最大オブジェクト数
+	static inline constexpr uint32_t kMaxObject = 10000;				// 最大オブジェクト数
+	static inline constexpr uint32_t kMaxInstances = 3000000;			// 最大インスタンス数
 	static inline constexpr uint32_t kMaxMeshes = 1024;					// 最大メッシュ数
 	static inline constexpr uint32_t kMaxVertices = 1000000;			// 最大頂点数
 	static inline constexpr uint32_t kMaxFootprint = 1;					// 最大フットプリント数
@@ -570,6 +564,8 @@ private:
 	std::unique_ptr<Resource> footprintMapBuffer_ = nullptr;			// フットプリントマップバッファ
 	std::unique_ptr<Resource> footprintMapReadbackBuffer_ = nullptr;	// フットプリントマップ読み戻しバッファ
 	uint32_t meshCounter_ = 0;											// メッシュカウンター
+	uint32_t vertexCounter_ = 0;										// 頂点カウンター
+	uint32_t indexCounter_ = 0;											// インデックスカウンター
 	CullingConstantsData cullingConstantsData_;							// カリング定数データ
 	GrayscaleColor grayscaleColor_;										// グレースケールカラー
 	VignetteParam vignetteParam_;										// ビネットパラメータ
@@ -585,9 +581,6 @@ private:
 	SdSceneData sdSceneData_;											// シーンSDFデータ
 	FootprintForGPU *footprintData_ = nullptr;							// フットプリントデータ
 	Int4 *colorData_ = nullptr;											// 色データ
-	TransformationMatrix *instanceData_ = nullptr;						// インスタンスデータ
-	Material *materialData_ = nullptr;									// マテリアルデータ
-	TextureData *textureData_ = nullptr;								// テクスチャデータ
 	Rendering::Line *lineData_ = nullptr;								// ラインデータ
 	PointLight *pointLightData_ = nullptr;								// 点光源データ
 	SpotLight *spotLightData_ = nullptr;								// スポットライトデータ
@@ -638,15 +631,6 @@ private:
 
 	/// @brief モデルカメラの転送
 	void TransferCamera();
-
-	/// @brief ワールド変換の転送
-	void TransferWorldTransform();
-
-	/// @brief マテリアルの転送
-	void TransferMaterial();
-
-	/// @brief テクスチャデータの転送
-	void TransferTextureData();
 
 	/// @brief 間接コマンドデータの転送
 	void TransferIndirectCommandData();

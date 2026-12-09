@@ -83,13 +83,13 @@ public:
 	/// @param cap キャップの有無
 	void CreateCylinder(const std::string &meshName, uint32_t divide, float topRadius, float bottomRadius, float height, bool cap = true);
 
-	/// @brief 木の生成
+	/// @brief 枝の生成
 	/// @param meshName メッシュ名
 	/// @param branchMesh 枝のメッシュ
 	/// @param lengthSegments スプライン方向の分割数
 	/// @param radialSegments 円周方向の分割数
 	/// @param uvScale UVスケール
-	void CreateTree(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments = 8, uint32_t radialSegments = 8, float uvScale = 1.0f);
+	void CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments = 8, uint32_t radialSegments = 8, float uvScale = 1.0f);
 
 	/// @brief 描画
 	/// @param meshName メッシュ名

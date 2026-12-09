@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "World.h"
 #include "Device.h"
 #include "Window.h"
@@ -7,10 +6,11 @@
 #include "DebugRenderer.h"
 #include "ConstantBuffer.h"
 #include "Resource.h"
+#include "IndexAllocator.h"
 #include "SkinCluster.h"
-#include "InstanceAllocator.h"
 #include "Material.h"
 #include "UVTransform.h"
+#include "InstanceData.h"
 #include "Model.h"
 #include "Primitive.h"
 #include "Sprite.h"
@@ -127,57 +127,22 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 		cullingConstantsData_.queueOffsets[i].w = (queueIndex + 3) * kMaxCommandPerQueue;
 	}
 
-	// InstanceData用StructuredBufferの作成
-	uint32_t structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kInstanceData);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(TransformationMatrix) * kMaxObject);
-	structuredBuffers_[structuredBufferIndex]->SetName("InstanceData");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&instanceData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// InstanceData用SRVの作成
-	D3D12_SHADER_RESOURCE_VIEW_DESC srvBufferDesc{};
-	srvBufferDesc.Format = DXGI_FORMAT_UNKNOWN;											// バッファなのでフォーマットなし
-	srvBufferDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;							// バッファビュー
-	srvBufferDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;	// 標準設定
-	srvBufferDesc.Buffer.FirstElement = 0;												// 先頭の要素
-	srvBufferDesc.Buffer.NumElements = kMaxObject;										// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(TransformationMatrix);			// 構造体のサイズ
-	srvBufferDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;							// 特になし
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-
-	// Material用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kMaterial);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(Material) * kMaxObject);
-	structuredBuffers_[structuredBufferIndex]->SetName("Material");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&materialData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// Material用SRVの作成
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(Material);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-
-	// TextureData用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kTextureData);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(TextureData) * kMaxObject);
-	structuredBuffers_[structuredBufferIndex]->SetName("TextureData");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&textureData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// TextureData用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxObject;					// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(TextureData);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-
 	// Line用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kLine);
+	size_t structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kLine);
 	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(Rendering::Line) * kMaxLine);
 	structuredBuffers_[structuredBufferIndex]->SetName("Line");
 	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&lineData_));
 	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
 
 	// Line用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxLine;						// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(Rendering::Line);	// 構造体のサイズ
+	D3D12_SHADER_RESOURCE_VIEW_DESC srvBufferDesc{};
+	srvBufferDesc.Format = DXGI_FORMAT_UNKNOWN;											// バッファなのでフォーマットなし
+	srvBufferDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;							// バッファビュー
+	srvBufferDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;	// 標準設定
+	srvBufferDesc.Buffer.FirstElement = 0;												// 先頭の要素
+	srvBufferDesc.Buffer.NumElements = kMaxLine;										// 要素数
+	srvBufferDesc.Buffer.StructureByteStride = sizeof(Rendering::Line);					// 構造体のサイズ
+	srvBufferDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;							// 特になし
 	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
 	Logger::Log(logStream, "Line SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
 
@@ -503,17 +468,19 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 	Logger::Log(logStream, "ObjectState UAVDescriptorIndex: " + std::to_string(objectStateUAVHandle_) + "\n");
 
 	// カリング済みインスタンスインデックス用RWStructuredBufferの作成
-	processedInstanceIndexBuffer_ = Resource::CreateRWBuffer(device, sizeof(uint32_t) * kMaxObject);
+	processedInstanceIndexBuffer_ = Resource::CreateRWBuffer(device, sizeof(uint32_t) * kMaxInstances);
 	processedInstanceIndexBuffer_->SetName("ProcessedInstanceIndexBuffer");
 	processedInstanceIndexSRVHandle_ = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
 	processedInstanceIndexUAVHandle_ = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
 
 	// カリング済みインスタンスインデックス用SRVの作成
+	srvBufferDesc.Buffer.NumElements = kMaxInstances;				// 要素数
 	srvBufferDesc.Buffer.StructureByteStride = sizeof(uint32_t);	// 構造体のサイズ
 	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(processedInstanceIndexBuffer_->GetResource(), srvBufferDesc, processedInstanceIndexSRVHandle_);
 	Logger::Log(logStream, "ProcessedInstanceIndex SRVDescriptorIndex: " + std::to_string(processedInstanceIndexSRVHandle_) + "\n");
 
 	// カリング済みインスタンスインデックス用UAVの作成
+	uavBufferDesc.Buffer.NumElements = kMaxInstances;				// 要素数
 	uavBufferDesc.Buffer.StructureByteStride = sizeof(uint32_t);	// 構造体のサイズ
 	gpuCbvSrvUavDescriptorHeap->CreateUnorderedAccessView(processedInstanceIndexBuffer_->GetResource(), uavBufferDesc, processedInstanceIndexUAVHandle_);
 	Logger::Log(logStream, "ProcessedInstanceIndex UAVDescriptorIndex: " + std::to_string(processedInstanceIndexUAVHandle_) + "\n");
@@ -580,10 +547,9 @@ World::~World() = default;
 
 void World::Initialize() {
 	meshCounter_ = 0;
+	vertexCounter_ = 0;
+	indexCounter_ = 0;
 	cullingConstantsData_.objectCount = 0;
-	ZeroMemory(instanceData_, sizeof(TransformationMatrix) * kMaxObject);
-	ZeroMemory(materialData_, sizeof(MaterialData) * kMaxObject);
-	ZeroMemory(textureData_, sizeof(TextureData) * kMaxObject);
 	ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
 	ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
 	ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
@@ -594,9 +560,6 @@ void World::Update(float deltaTime) {
 	TransferPointLight();
 	TransferSpotLight();
 	TransferCamera();
-	TransferWorldTransform();
-	TransferMaterial();
-	TransferTextureData();
 	TransferIndirectCommandData();
 	TransferSkybox();
 	TransferSoftBodyData();
@@ -622,32 +585,15 @@ void World::Edit() {
 #ifdef USE_IMGUI
 	ImGui::Text("Time: %.1f", perFrame_.time);
 	ImGui::Text("DeltaTime: %.4f", perFrame_.deltaTime);
-	ImGui::Text("MeshCount: %zu", meshCounter_);
 	ImGui::Text("ObjectCount: %zu", cullingConstantsData_.objectCount);
-	uint32_t vertexCount = 0;
-	uint32_t indexCount = 0;
-	registry_->ForEach<Model>([&](uint32_t entity, Model *model) {
-		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		for (const MeshData &mesh : modelAsset->modelData.meshes) {
-			vertexCount += static_cast<uint32_t>(meshManager_->GetVertexCount(mesh.meshName));
-			indexCount += meshManager_->GetIndexCount(mesh.meshName);
-		}
-		}, exclude<Disabled>());
-
-	registry_->ForEach<Primitive>([&](uint32_t entity, Primitive *primitive) {
-		vertexCount += static_cast<uint32_t>(meshManager_->GetVertexCount(primitive->meshName));
-		indexCount += meshManager_->GetIndexCount(primitive->meshName);
-		}, exclude<Disabled>());
-
-	ImGui::Text("VertexCount: %zu", vertexCount);
-	ImGui::Text("IndexCount: %zu", indexCount);
-	ImGui::Text("TriangleCount: %zu", indexCount / 3);
+	ImGui::Text("MeshCount: %zu", meshCounter_);
+	ImGui::Text("VertexCount: %zu", vertexCounter_);
+	ImGui::Text("IndexCount: %zu", indexCounter_);
+	ImGui::Text("TriangleCount: %zu", indexCounter_ / 3);
 
 	if (ImGui::Checkbox("Culling", &isCulling_)) {
 		if (isCulling_) {
-			registry_->AddComponentToAll<UseCulling, InstanceHandle>();
-			registry_->AddComponentToAll<DirtyTransform, InstanceHandle>();
-			registry_->AddComponentToAll<DirtyTransformationMatrix, InstanceHandle>();
+			registry_->AddComponentToAll<UseCulling, InstanceData>();
 		} else {
 			registry_->ClearComponent<UseCulling>();
 		}
@@ -804,68 +750,10 @@ void World::TransferCamera() {
 		}, exclude<Disabled>());
 }
 
-void World::TransferWorldTransform() {
-	registry_->ForEach<InstanceHandle, DirtyTransformationMatrix>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTransformationMatrix *dirtyTransformationMatrix) {
-		TransformationMatrix transformationMatrix;
-		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-		QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-		if (eulerTransform) {
-			transformationMatrix.scale = eulerTransform->scale;
-			transformationMatrix.translate = eulerTransform->translate;
-			transformationMatrix.worldInverseTransposeMatrix = eulerTransform->worldMatrix.inverse().transpose();
-		} else if (quaternionTransform) {
-			transformationMatrix.scale = quaternionTransform->scale;
-			transformationMatrix.rotate = quaternionTransform->rotate;
-			transformationMatrix.translate = quaternionTransform->translate;
-			transformationMatrix.worldInverseTransposeMatrix = quaternionTransform->worldMatrix.inverse().transpose();
-		}
-		transformationMatrix.enableBillboard = registry_->HasComponent<EnableBillboard>(entity) ? 1u : 0;
-		instanceData_[instanceHandle->value] = transformationMatrix;
-		}, exclude<Disabled>());
-}
-
-void World::TransferMaterial() {
-	registry_->ForEach<Material, InstanceHandle, DirtyMaterial>([&](uint32_t entity, Material *material, InstanceHandle *instanceHandle, DirtyMaterial *dirtyMaterial) {
-		if (auto uvTransform = registry_->GetComponent<UVTransform>(entity)) {
-			material->uvTransformMatrix = MakeAffineMatrix(uvTransform->scale, uvTransform->rotate, uvTransform->translate);
-		}
-		materialData_[instanceHandle->value] = *material;
-		}, exclude<Disabled>());
-}
-
-void World::TransferTextureData() {
-	registry_->ForEach<InstanceHandle, DirtyTextureData>([&](uint32_t entity, InstanceHandle *instanceHandle, DirtyTextureData *dirtyTextureData) {
-		TextureData textureData;
-		if (auto model = registry_->GetComponent<Model>(entity)) {
-			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-			const MeshData mesh = modelAsset->modelData.meshes.back();
-			textureData = TextureData{
-				.textureHandle = modelAsset->textureHandle[mesh.materialIndex],
-				.enableMipMaps = modelAsset->enableMipMaps[mesh.materialIndex]
-			};
-		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
-			textureData = TextureData{
-				.textureHandle = primitive->textureHandle,
-				.enableMipMaps = primitive->enableMipMaps
-			};
-		}
-		textureData_[instanceHandle->value] = textureData;
-		}, exclude<Disabled>());
-}
-
 void World::TransferIndirectCommandData() {
-	if (registry_->GetComponentCount<DirtyIndirectCommandData>() > 0) {
-		meshCounter_ = 0;
-		cullingConstantsData_.objectCount = 0;
-		ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
-		ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
-		ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
-		registry_->AddComponentToAll<DirtyIndirectCommandData, InstanceHandle>();
-	}
-
 	uint32_t vertexOffset = 0;
 	std::unordered_map<std::string, uint32_t> meshIndexMap;
-	registry_->ForEach<MeshType, BlendMode, InstanceHandle, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, InstanceHandle *instanceHandle, DirtyIndirectCommandData *dirtyIndirectCommandData) {
+	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, DirtyIndirectCommandData *dirtyIndirectCommandData) {
 		std::string meshName;
 		ModelAsset *modelAsset = nullptr;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
@@ -876,6 +764,7 @@ void World::TransferIndirectCommandData() {
 			meshName = primitive->meshName;
 		}
 
+		// メッシュデータの更新
 		auto it = meshIndexMap.find(meshName);
 		if (it == meshIndexMap.end()) {
 			meshIndexMap[meshName] = meshCounter_;
@@ -898,17 +787,24 @@ void World::TransferIndirectCommandData() {
 			meshCounter_++;
 		}
 
+		// シーンの頂点数とインデックス数の更新
+		vertexCounter_ += static_cast<uint32_t>(meshManager_->GetVertexCount(meshName));
+		indexCounter_ += meshManager_->GetIndexCount(meshName);
+
+		// カリングオブジェクトデータの更新
 		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].worldMatrix = eulerTransform->worldMatrix;
+			cullingObjectData_[cullingConstantsData_.objectCount].translate = eulerTransform->translate;
+			cullingObjectData_[cullingConstantsData_.objectCount].rotate = Quaternion::EulerToQuaternion(eulerTransform->rotate);
+			cullingObjectData_[cullingConstantsData_.objectCount].scale = eulerTransform->scale;
 		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].worldMatrix = quaternionTransform->worldMatrix;
-		} else {
-			cullingObjectData_[cullingConstantsData_.objectCount].worldMatrix = MakeIdentity4x4();
+			cullingObjectData_[cullingConstantsData_.objectCount].translate = quaternionTransform->translate;
+			cullingObjectData_[cullingConstantsData_.objectCount].rotate = quaternionTransform->rotate;
+			cullingObjectData_[cullingConstantsData_.objectCount].scale = quaternionTransform->scale;
 		}
 		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshType = *meshType;
 		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.blendMode = *blendMode;
 		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshIndex = meshIndexMap[meshName];
-		cullingObjectData_[cullingConstantsData_.objectCount].instanceIndex = instanceHandle->value;
+		cullingObjectData_[cullingConstantsData_.objectCount].instanceIndex = instanceIndex->value;
 		cullingObjectData_[cullingConstantsData_.objectCount].useCulling = registry_->HasComponent<UseCulling>(entity) ? 1u : 0;
 		if (auto objectHandle = registry_->GetComponent<ObjectHandle>(entity)) {
 			cullingObjectData_[cullingConstantsData_.objectCount].hasSubObject = 1u;
@@ -917,7 +813,7 @@ void World::TransferIndirectCommandData() {
 		cullingConstantsData_.objectCount++;
 		}, exclude<Disabled, SubObjectData>());
 
-	registry_->ForEach<MeshType, BlendMode, InstanceHandle, SubObjectData, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, InstanceHandle *instanceHandle, SubObjectData *subObjectData, DirtyIndirectCommandData *dirtyIndirectCommandData) {
+	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, SubObjectData, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, SubObjectData *subObjectData, DirtyIndirectCommandData *dirtyIndirectCommandData) {
 		std::string meshName;
 		ModelAsset *modelAsset = nullptr;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
@@ -943,7 +839,7 @@ void World::TransferIndirectCommandData() {
 				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshType = *meshType;
 				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.blendMode = *blendMode;
 				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshIndex = meshCounter_++;
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceOffset = instanceHandle->value;
+				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceOffset = instanceIndex->value;
 				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceCount = subObjectData->instanceCount;
 			}
 		}
@@ -1001,7 +897,7 @@ void World::TransferSdSceneData() {
 
 void World::TransferSdSphereData() {
 	uint32_t sdSphereCounter = 0;
-	registry_->ForEach<SdSphereData, EulerTransform, DirtyTransformationMatrix>([&](uint32_t entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, DirtyTransformationMatrix *dirtyTransformationMatrix) {
+	registry_->ForEach<SdSphereData, EulerTransform, DirtyTransformData>([&](uint32_t entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, DirtyTransformData *dirtyTransformationMatrix) {
 		sdSphereData->inverseWorld = eulerTransform->worldMatrix.inverse();
 		sdSphereData->scale = eulerTransform->scale.x;
 		sdSphereData_[sdSphereCounter] = *sdSphereData;
@@ -1011,7 +907,7 @@ void World::TransferSdSphereData() {
 
 void World::TransferSdBoxData() {
 	uint32_t sdBoxCounter = 0;
-	registry_->ForEach<SdBoxData, EulerTransform, DirtyTransformationMatrix>([&](uint32_t entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, DirtyTransformationMatrix *dirtyTransformationMatrix) {
+	registry_->ForEach<SdBoxData, EulerTransform, DirtyTransformData>([&](uint32_t entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, DirtyTransformData *dirtyTransformationMatrix) {
 		sdBoxData->inverseWorld = eulerTransform->worldMatrix.inverse();
 		sdBoxData->scale = eulerTransform->scale.x;
 		sdBoxData_[sdBoxCounter] = *sdBoxData;

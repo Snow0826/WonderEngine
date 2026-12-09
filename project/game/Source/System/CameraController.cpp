@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "CameraController.h"
 #include "EntityComponentSystem.h"
 #include "Transform.h"

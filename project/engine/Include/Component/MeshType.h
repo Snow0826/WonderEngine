@@ -7,7 +7,7 @@ enum class MeshType {
 	kBox,				// 立方体
 	kRing,				// 円環
 	kCylinder,			// 円柱
-	kTree,				// 木
+	kBranch,			// 枝
 	kLeaf,				// 葉
 	kCountOfMeshType	// メッシュの種類の数
 };

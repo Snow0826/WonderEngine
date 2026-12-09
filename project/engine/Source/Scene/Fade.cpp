@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Fade.h"
 #include "EntityComponentSystem.h"
 #include "BlendMode.h"

@@ -21,6 +21,7 @@ class SkinClusterManager;
 class ParticleManager;
 class FootprintManager;
 class PostEffectRenderer;
+struct GPUDataPools;
 
 /// @brief レンダラー
 class Renderer final {
@@ -49,6 +50,10 @@ public:
 	/// @brief ワールドをセットする
 	/// @param world ワールド
 	void SetWorld(World *world);
+
+	/// @brief GPUデータプールをセットする
+	/// @param gpuDataPools GPUデータプール
+	void SetGPUDataPools(GPUDataPools *gpuDataPools);
 
 	/// @brief デバッグレンダラーをセットする
 	/// @param debugRenderer デバッグレンダラー
@@ -109,6 +114,7 @@ private:
 	ID3D12GraphicsCommandList *commandList_ = nullptr;		// コマンドリスト
 	Registry *registry_ = nullptr;							// レジストリ
 	World *world_ = nullptr;								// ワールド
+	GPUDataPools *gpuDataPools_ = nullptr;					// GPUデータプール
 	DebugRenderer *debugRenderer_ = nullptr;				// デバッグレンダラー
 	MeshManager *meshManager_ = nullptr;					// メッシュマネージャー
 	TextureManager *textureManager_ = nullptr;				// テクスチャマネージャー

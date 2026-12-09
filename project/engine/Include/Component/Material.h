@@ -9,8 +9,10 @@ struct DirtyMaterial final {};
 /// @brief マテリアル
 struct Material final {
 	Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };			// 色
+	uint32_t textureHandle = 0;							// テクスチャハンドル
 	uint32_t enableLighting = 1;						// ライティングの有効化
 	uint32_t enableFlipV = 0;							// V座標を反転するか
+	uint32_t enableMipmaps = 1;							// ミップマップ有効フラグ
 	Matrix4x4 uvTransformMatrix = MakeIdentity4x4();	// UV変換行列
 	float shininess = 32.0f;							// 光沢度
 	Vector3 specular = { 1.0f, 1.0f, 1.0f };			// スペキュラカラー
@@ -18,6 +20,23 @@ struct Material final {
 };
 
 class Registry;
+template<typename T>
+class GPUDataPool;
+
+/// @brief マテリアルシステム
+class MaterialSystem final {
+public:
+	/// @brief コンストラクタ
+	/// @param registry レジストリ
+	MaterialSystem(Registry *registry) : registry_(registry) {}
+
+	/// @brief マテリアルデータの転送
+	/// @param pool マテリアルデータプール
+	void TransferMaterial(GPUDataPool<Material> &pool);
+
+private:
+	Registry *registry_ = nullptr;	// レジストリ
+};
 
 /// @brief マテリアルインスペクター
 class MaterialInspector final {

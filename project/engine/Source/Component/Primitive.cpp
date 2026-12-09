@@ -1,9 +1,10 @@
 #include "Primitive.h"
 #include "Mesh.h"
-#include "Texture.h"
 #include "EntityComponentSystem.h"
 #include "World.h"
 #include "Transform.h"
+#include "Material.h"
+#include "InstanceData.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -14,10 +15,8 @@ Primitive PrimitiveGenerator::CreatePlane(const std::string &meshName, const std
 	meshManager_->CreatePlane(meshName);
 	meshNames_.emplace_back(meshName);
 	Primitive plane{
-		.meshName = meshName,														// メッシュ名
-		.textureFilePath = textureFileName,											// テクスチャファイルパス
-		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
-		.enableMipMaps = true,														// ミップマップの有効化
+		.meshName = meshName,				// メッシュ名
+		.textureFilePath = textureFileName,	// テクスチャファイルパス
 	};
 	return plane;
 }
@@ -26,10 +25,8 @@ Primitive PrimitiveGenerator::CreateBox(const std::string &meshName, const std::
 	meshManager_->CreateBox(meshName);
 	meshNames_.emplace_back(meshName);
 	Primitive box{
-		.meshName = meshName,														// メッシュ名
-		.textureFilePath = textureFileName,											// テクスチャファイルパス
-		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
-		.enableMipMaps = true,														// ミップマップの有効化
+		.meshName = meshName,				// メッシュ名
+		.textureFilePath = textureFileName,	// テクスチャファイルパス
 	};
 	return box;
 }
@@ -38,10 +35,8 @@ Primitive PrimitiveGenerator::CreateRing(const std::string &meshName, uint32_t d
 	meshManager_->CreateRing(meshName, divide, outerRadius, innerRadius);
 	meshNames_.emplace_back(meshName);
 	Primitive ring{
-		.meshName = meshName,														// メッシュ名
-		.textureFilePath = textureFileName,											// テクスチャファイルパス
-		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
-		.enableMipMaps = true,														// ミップマップの有効化
+		.meshName = meshName,				// メッシュ名
+		.textureFilePath = textureFileName,	// テクスチャファイルパス
 	};
 	return ring;
 }
@@ -50,22 +45,18 @@ Primitive PrimitiveGenerator::CreateCylinder(const std::string &meshName, uint32
 	meshManager_->CreateCylinder(meshName, divide, topRadius, bottomRadius, height, cap);
 	meshNames_.emplace_back(meshName);
 	Primitive cylinder{
-		.meshName = meshName,														// メッシュ名
-		.textureFilePath = textureFileName,											// テクスチャファイルパス
-		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
-		.enableMipMaps = true,														// ミップマップの有効化
+		.meshName = meshName,				// メッシュ名
+		.textureFilePath = textureFileName,	// テクスチャファイルパス
 	};
 	return cylinder;
 }
 
-Primitive PrimitiveGenerator::CreateTree(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureFileName) {
-	meshManager_->CreateTree(meshName, branchMesh, lengthSegments, radialSegments, uvScale);
+Primitive PrimitiveGenerator::CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureFileName) {
+	meshManager_->CreateBranch(meshName, branchMesh, lengthSegments, radialSegments, uvScale);
 	meshNames_.emplace_back(meshName);
 	Primitive tree{
-		.meshName = meshName,														// メッシュ名
-		.textureFilePath = textureFileName,											// テクスチャファイルパス
-		.textureHandle = textureManager_->GetTextureReadHandle(textureFileName),	// テクスチャハンドル
-		.enableMipMaps = true,														// ミップマップの有効化
+		.meshName = meshName,				// メッシュ名
+		.textureFilePath = textureFileName,	// テクスチャファイルパス
 	};
 	return tree;
 }
@@ -75,8 +66,10 @@ void PrimitiveInspector::Draw([[maybe_unused]] uint32_t entity) {
 	if (ImGui::TreeNode("Primitive")) {
 		if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
 			if (ImGuiManager::Combo("Primitive", primitive->meshName, primitiveGenerator_->GetMeshNames())) {
-				registry_->AddComponent(entity, DirtyTransformationMatrix{});
-				registry_->AddComponent(entity, DirtyTextureData{});
+				registry_->AddComponent(entity, DirtyTransform{});
+				registry_->AddComponent(entity, DirtyTransformData{});
+				registry_->AddComponent(entity, DirtyMaterial{});
+				registry_->AddComponent(entity, DirtyInstanceData{});
 				registry_->AddComponent(entity, DirtyIndirectCommandData{});
 			}
 

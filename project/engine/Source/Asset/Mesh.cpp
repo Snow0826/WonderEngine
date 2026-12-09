@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Mesh.h"
 #include "Device.h"
 #include "VertexBuffer.h"
@@ -412,7 +411,7 @@ void MeshManager::CreateCylinder(const std::string &meshName, uint32_t divide, f
 	meshBuffers_.emplace(meshName, std::move(mesh));
 }
 
-void MeshManager::CreateTree(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale) {
+void MeshManager::CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale) {
 	Mesh treeMesh;
 	for (const BranchPath &branchPath : branchMesh.paths) {
 		if (branchPath.points.size() < 2) {

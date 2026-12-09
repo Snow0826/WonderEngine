@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Sprite.h"
 #include "Mesh.h"
 #include "Texture.h"
@@ -71,7 +70,7 @@ void SpriteManager::UpdateSprite() {
 		transform->scale = { sprite->spriteData.size.x, sprite->spriteData.size.y, 1.0f };
 		transform->rotate = { 0.0f, 0.0f, sprite->spriteData.rotation };
 		registry_->AddComponent(entity, DirtyTransform{});
-		registry_->AddComponent(entity, DirtyTransformationMatrix{});
+		registry_->AddComponent(entity, DirtyTransformData{});
 		registry_->AddComponent(entity, DirtyMaterial{});
 		}, exclude<Disabled>());
 }

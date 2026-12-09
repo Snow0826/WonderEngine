@@ -75,14 +75,13 @@
     <ClCompile Include="engine\Source\System\TransformManipulator.cpp" />
     <ClCompile Include="engine\Source\Asset\SkinCluster.cpp" />
     <ClCompile Include="engine\Source\Component\Primitive.cpp" />
-    <ClCompile Include="engine\Source\Component\InstanceAllocator.cpp" />
     <ClCompile Include="engine\Source\Utilities\GPUTimer.cpp" />
     <ClCompile Include="engine\Source\Component\SoftBody.cpp" />
     <ClCompile Include="game\Source\Model\Player.cpp" />
     <ClCompile Include="game\Source\Model\GroundFactory.cpp" />
     <ClCompile Include="game\Source\System\CameraController.cpp" />
     <ClCompile Include="engine\Source\System\PoissonDiskSampler.cpp" />
-    <ClCompile Include="engine\Source\System\TreeEntityManager.cpp" />
+    <ClCompile Include="engine\Source\System\EntityManager.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\PostEffectRenderer.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\FullScreenEffect.cpp" />
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\GrayscaleEffect.cpp" />
@@ -96,6 +95,7 @@
     <ClCompile Include="engine\Source\Rendering\PostEffectRenderer\NoiseEffect.cpp" />
     <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
     <ClCompile Include="game\Source\Scene\TestScene.cpp" />
+    <ClCompile Include="engine\Source\Component\InstanceData.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Scene\SoundHandle.h" />
@@ -182,7 +182,7 @@
     <ClInclude Include="engine\Include\System\TransformManipulator.h" />
     <ClInclude Include="engine\Include\Asset\SkinCluster.h" />
     <ClInclude Include="engine\Include\Component\Primitive.h" />
-    <ClInclude Include="engine\Include\Component\InstanceAllocator.h" />
+    <ClInclude Include="engine\Include\System\IndexAllocator.h" />
     <ClInclude Include="engine\Include\Utilities\GPUTimer.h" />
     <ClInclude Include="engine\Include\Component\SoftBody.h" />
     <ClInclude Include="game\Include\Model\GroundFactory.h" />
@@ -190,7 +190,7 @@
     <ClInclude Include="engine\Include\System\PoissonDiskSampler.h" />
     <ClInclude Include="game\Include\Model\Player.h" />
     <ClInclude Include="engine\Include\Math\Interpolation.h" />
-    <ClInclude Include="engine\Include\System\TreeEntityManager.h" />
+    <ClInclude Include="engine\Include\System\EntityManager.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\PostEffectRenderer.h" />
     <ClInclude Include="engine\Include\Component\PostEffect.h" />
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\FullScreenEffect.h" />
@@ -205,6 +205,8 @@
     <ClInclude Include="engine\Include\Rendering\PostEffectRenderer\NoiseEffect.h" />
     <ClInclude Include="game\Include\Scene\SampleScene.h" />
     <ClInclude Include="game\Include\Scene\TestScene.h" />
+    <ClInclude Include="engine\Include\System\GPUDataPool.h" />
+    <ClInclude Include="engine\Include\Component\InstanceData.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

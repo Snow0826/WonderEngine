@@ -21,7 +21,9 @@ struct SubObject
 
 struct Object
 {
-    float4x4 world; // World matrix for the object
+    float3 scale; // Scale of the object
+    float4 rotate; // Rotation of the object (quaternion)
+    float3 translate; // Translation of the object
     MeshData meshData; // Mesh data for the object
     uint instanceIndex; // Index into the instance buffer for this object
     uint useCulling; // Flag indicating whether to use culling for this mesh (0: no culling, 1: use culling)
@@ -69,6 +71,12 @@ RWStructuredBuffer<IndirectCommandState> gIndirectCommandStates : register(u1); 
 RWStructuredBuffer<IndirectCommand> gIndirectCommands : register(u2); // UAV: Processed Indirect Commands
 RWByteAddressBuffer gCommandCounters : register(u3); // UAV: Command Counters for Processed Indirect Commands
 
+float4x4 MakeScaleMatrix(float3 scale);
+
+float4x4 MakeRotateMatrix(float4 rotate);
+
+float4x4 MakeTranslateMatrix(float3 translate);
+
 bool IsInsideFrustum(AABB box);
 
 bool IsOccluded(AABB box);
@@ -92,8 +100,12 @@ void main(uint3 DTid : SV_DispatchThreadID)
         AABB box = gBoxes[object.meshData.meshIndex]; // Get bounding box for this mesh
         float3 center = (box.min.xyz + box.max.xyz) * 0.5f;
         float3 extent = (box.max.xyz - box.min.xyz) * 0.5f;
-        center = mul(float4(center, 1.0f), object.world).xyz; // Transform center to world space
-        extent = mul(extent, abs((float3x3) object.world)); // Transform extent to world space (ignore translation)
+        float4x4 scaleMatrix = MakeScaleMatrix(object.scale);
+        float4x4 rotateMatrix = MakeRotateMatrix(object.rotate);
+        float4x4 translateMatrix = MakeTranslateMatrix(object.translate);
+        float4x4 worldMatrix = mul(mul(scaleMatrix, rotateMatrix), translateMatrix);
+        center = mul(float4(center, 1.0f), worldMatrix).xyz; // Transform center to world space
+        extent = mul(extent, abs((float3x3) worldMatrix)); // Transform extent to world space (ignore translation)
         AABB worldAABB;
         worldAABB.min.xyz = center - extent;
         worldAABB.min.w = 1.0f; // Set w to 1 for homogeneous coordinates
@@ -209,4 +221,50 @@ bool IsOccluded(AABB box)
     const float sample4 = gHiZTexture.SampleLevel(gSampler, uvMax, mip);
     float farthestOccluder = max(max(sample1, sample2), max(sample3, sample4));
     return nearestDepth > farthestOccluder;
+}
+
+float4x4 MakeScaleMatrix(float3 scale)
+{
+    float4x4 scaleMatrix =
+    {
+        scale.x, 0.0f, 0.0f, 0.0f,
+        0.0f, scale.y, 0.0f, 0.0f,
+        0.0f, 0.0f, scale.z, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f
+    };
+    return scaleMatrix;
+}
+
+float4x4 MakeRotateMatrix(float4 rotate)
+{
+    float xx = rotate.x * rotate.x;
+    float yy = rotate.y * rotate.y;
+    float zz = rotate.z * rotate.z;
+    float ww = rotate.w * rotate.w;
+    float xy = rotate.x * rotate.y;
+    float xz = rotate.x * rotate.z;
+    float yz = rotate.y * rotate.z;
+    float wx = rotate.w * rotate.x;
+    float wy = rotate.w * rotate.y;
+    float wz = rotate.w * rotate.z;
+    float4x4 rotateMatrix =
+    {
+        ww + xx - yy - zz, 2.0f * (xy + wz), 2.0f * (xz - wy), 0.0f,
+        2.0f * (xy - wz), ww - xx + yy - zz, 2.0f * (yz + wx), 0.0f,
+        2.0f * (xz + wy), 2.0f * (yz - wx), ww - xx - yy + zz, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f
+    };
+    return rotateMatrix;
+}
+
+float4x4 MakeTranslateMatrix(float3 translate)
+{
+    float4x4 translateMatrix =
+    {
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        translate.x, translate.y, translate.z, 1.0f
+    };
+    return translateMatrix;
 }

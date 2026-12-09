@@ -2,8 +2,8 @@
 #include <Vector2.h>
 
 class Registry;
-class InstanceAllocator;
 class FootprintManager;
+struct GPUDataPools;
 
 /// @brief プレイヤー
 class Player {
@@ -12,10 +12,12 @@ public:
 	/// @param registry レジストリ
 	/// @param instanceAllocator インスタンスアロケータ
 	/// @param footprintManager フットプリントマネージャー
-	Player(Registry *registry, InstanceAllocator *instanceAllocator, FootprintManager *footprintManager) : registry_(registry), instanceAllocator_(instanceAllocator), footprintManager_(footprintManager) {}
+	/// @param gpuDataPools GPUデータプール
+	Player(Registry *registry, FootprintManager *footprintManager, GPUDataPools *gpuDataPools) : registry_(registry), footprintManager_(footprintManager), gpuDataPools_(gpuDataPools) {}
 
 	/// @brief 初期化
-	void Initialize();
+	/// @param materialEntity マテリアルエンティティ
+	void Initialize(uint32_t materialEntity);
 
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
@@ -39,8 +41,8 @@ public:
 
 private:
 	Registry *registry_ = nullptr;						// レジストリ
-	InstanceAllocator *instanceAllocator_ = nullptr;	// インスタンスアロケータ	
 	FootprintManager *footprintManager_ = nullptr;		// フットプリントマネージャー
+	GPUDataPools *gpuDataPools_ = nullptr;				// GPUデータプール
 	uint32_t entity_ = 0;								// プレイヤーのエンティティID
 	uint32_t cameraEntity_ = 0;							// カメラのエンティティID
 	Vector2 move_ = { 0.0f, 0.0f };						// 移動方向

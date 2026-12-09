@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Footprint.h"
 #include "EntityComponentSystem.h"
 

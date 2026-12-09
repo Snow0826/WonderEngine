@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "SoftBody.h"
 #include "EntityComponentSystem.h"
 

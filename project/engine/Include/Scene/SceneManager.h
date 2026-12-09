@@ -13,6 +13,7 @@ class SkinClusterManager;
 class ModelManager;
 class ParticleManager;
 class BaseScene;
+struct GPUDataPools;
 
 /// @brief シーンマネージャー
 class SceneManager final {
@@ -70,6 +71,10 @@ public:
 	/// @return ワールド
 	World *GetWorld() const { return world_.get(); }
 
+	/// @brief GPUデータプール群を取得する
+	/// @return GPUデータプール群
+	GPUDataPools *GetGPUDataPools() const { return gpuDataPools_.get(); }
+
 	/// @brief テクスチャマネージャーの取得
 	/// @return テクスチャマネージャー
 	TextureManager *GetTextureManager() const { return textureManager_.get(); }
@@ -97,6 +102,7 @@ private:
 	Renderer *renderer_ = nullptr;										// レンダラー
 	std::ofstream *logStream_ = nullptr;								// ログ出力用のストリーム
 	std::unique_ptr<World> world_ = nullptr;							// ワールド
+	std::unique_ptr<GPUDataPools> gpuDataPools_;						// GPUデータプール群
 	std::unique_ptr<TextureManager> textureManager_ = nullptr;			// テクスチャマネージャー
 	std::unique_ptr<MeshManager> meshManager_ = nullptr;				// メッシュマネージャー
 	std::unique_ptr<SkinClusterManager> skinClusterManager_ = nullptr;	// スキンクラスターマネージャー

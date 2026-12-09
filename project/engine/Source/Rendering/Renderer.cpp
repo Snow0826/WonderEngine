@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Renderer.h"
 #include "DebugRenderer.h"
 #include "FullScreenEffect.h"
@@ -12,6 +11,7 @@
 #include "DissolveEffect.h"
 #include "NoiseEffect.h"
 #include "World.h"
+#include "GPUDataPool.h"
 #include "Device.h"
 #include "Resource.h"
 #include "PipelineState.h"
@@ -349,7 +349,7 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	SetMeshRenderConfig(MeshType::kBox, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
 	SetMeshRenderConfig(MeshType::kRing, { .rasterizerDesc = backCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = ringObject3dRootSignature_ });
 	SetMeshRenderConfig(MeshType::kCylinder, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
-	SetMeshRenderConfig(MeshType::kTree, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
+	SetMeshRenderConfig(MeshType::kBranch, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = object3dPSBlob.Get(), .rootSignature = object3dRootSignature_ });
 	SetMeshRenderConfig(MeshType::kLeaf, { .rasterizerDesc = noCullingRasterizerDesc, .psBlob = leafPSBlob.Get(), .rootSignature = object3dRootSignature_ });
 
 	// Mesh用パイプラインステートの生成
@@ -380,7 +380,7 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	SetMeshParticleRenderConfig(MeshType::kBox, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
 	SetMeshParticleRenderConfig(MeshType::kRing, { .rasterizerDesc = backCullingRasterizerDesc, .rootSignature = ringParticleRootSignature_ });
 	SetMeshParticleRenderConfig(MeshType::kCylinder, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
-	SetMeshParticleRenderConfig(MeshType::kTree, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
+	SetMeshParticleRenderConfig(MeshType::kBranch, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
 	SetMeshParticleRenderConfig(MeshType::kLeaf, { .rasterizerDesc = noCullingRasterizerDesc, .rootSignature = particleRootSignature_ });
 
 	// MeshParticle用パイプラインステートの生成
@@ -594,11 +594,7 @@ void Renderer::Initialize(std::ofstream &logStream) {
 
 	// コマンドシグネチャの生成
 	for (size_t i = 0; i < static_cast<size_t>(MeshType::kCountOfMeshType); i++) {
-		if (static_cast<MeshType>(i) == MeshType::kRing) {
-			hr = device_->GetDevice()->CreateCommandSignature(&commandSignatureDesc, ringObject3dRootSignature_, IID_PPV_ARGS(&meshCommandSignature_[i]));
-		} else {
-			hr = device_->GetDevice()->CreateCommandSignature(&commandSignatureDesc, object3dRootSignature_, IID_PPV_ARGS(&meshCommandSignature_[i]));
-		}
+		hr = device_->GetDevice()->CreateCommandSignature(&commandSignatureDesc, meshRenderConfig_[i].rootSignature, IID_PPV_ARGS(&meshCommandSignature_[i]));
 		assert(SUCCEEDED(hr));
 	}
 }
@@ -695,6 +691,11 @@ void Renderer::SetRegistry(Registry *registry) {
 void Renderer::SetWorld(World *world) {
 	assert(world);
 	world_ = world;
+}
+
+void Renderer::SetGPUDataPools(GPUDataPools *gpuDataPools) {
+	assert(gpuDataPools);
+	gpuDataPools_ = gpuDataPools;
 }
 
 void Renderer::SetDebugRenderer(DebugRenderer *debugRenderer) {
@@ -1271,9 +1272,9 @@ void Renderer::DrawMesh(uint32_t cameraBufferLocationIndex) {
 		};
 		commandList_->SetGraphicsRoot32BitConstants(4, 2, &lightData, 0);
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(5, world_->GetProcessedInstanceIndexSRVHandle());
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(6, world_->GetStructuredBufferHandle(StructuredBufferType::kInstanceData));
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(7, world_->GetStructuredBufferHandle(StructuredBufferType::kMaterial));
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(8, world_->GetStructuredBufferHandle(StructuredBufferType::kTextureData));
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(6, gpuDataPools_->instanceDataPool->GetSrvHandle());
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(7, gpuDataPools_->transformDataPool->GetSrvHandle());
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(8, gpuDataPools_->materialPool->GetSrvHandle());
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(9, world_->GetStructuredBufferHandle(StructuredBufferType::kPointLight));
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(10, world_->GetStructuredBufferHandle(StructuredBufferType::kSpotLight));
 		registry_->ForEach<Skybox>([&](uint32_t entity, Skybox *skybox) {

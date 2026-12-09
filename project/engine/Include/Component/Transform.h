@@ -5,16 +5,16 @@
 #include <string>
 #include <vector>
 
-/// @brief 変換データが変更されたフラグ
+/// @brief 変換データ(CPU)が変更されたフラグ
 struct DirtyTransform final {};
 
-/// @brief 変換行列が変更されたフラグ
-struct DirtyTransformationMatrix final {};
+/// @brief 変換データ(GPU)が変更されたフラグ
+struct DirtyTransformData final {};
 
 /// @brief ビルボードを有効にするフラグ
 struct EnableBillboard final {};
 
-/// @brief オイラー角変換データ
+/// @brief オイラー角変換データ(CPU)
 struct EulerTransform final {
 	Vector3 scale = { 1.0f, 1.0f, 1.0f };		// スケール
 	Vector3 rotate = { 0.0f, 0.0f, 0.0f };		// 回転
@@ -24,7 +24,7 @@ struct EulerTransform final {
 	Matrix4x4 worldMatrix = MakeIdentity4x4();	// ワールド行列
 };
 
-/// @brief クォータニオン変換データ
+/// @brief クォータニオン変換データ(CPU)
 struct QuaternionTransform final {
 	Vector3 scale = { 1.0f, 1.0f, 1.0f };			// スケール
 	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
@@ -40,16 +40,22 @@ struct Relationship final {
 	std::vector<uint32_t> children;	// 子エンティティ
 };
 
-/// @brief 変換行列データ
-struct TransformationMatrix final {
+/// @brief 変換データ(GPU)
+struct TransformData final {
 	Vector3 scale = { 1.0f, 1.0f, 1.0f };		// スケール
 	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
 	Vector3 translate = { 0.0f, 0.0f, 0.0f };	// 平行移動
-	Matrix4x4 worldInverseTransposeMatrix = MakeIdentity4x4();	// ワールド逆転置行列
 	uint32_t enableBillboard = 0;	// ビルボードを有効にするか
 };
 
+/// @brief 変換データのハンドル
+struct TransformHandle final {
+	uint32_t value = 0;	// 値
+};
+
 class Registry;
+template<typename T>
+class GPUDataPool;
 
 /// @brief 変換システム
 class TransformSystem final {
@@ -60,6 +66,10 @@ public:
 
 	/// @brief 更新
 	void Update();
+
+	/// @brief 変換データの転送
+	/// @param pool 変換データプール
+	void TransferTransformData(GPUDataPool<TransformData> &pool);
 
 	/// @brief 変換フラグの設定
 	/// @param entity エンティティ
@@ -90,6 +100,18 @@ public:
 	/// @param entity エンティティ
 	/// @return ワールド座標
 	Vector3 GetWorldPosition(uint32_t entity);
+
+	/// @brief オイラー角変換データ(CPU)から変換データ(GPU)への変換
+	/// @param eulerTransform オイラー角変換データ(CPU)
+	/// @param enableBillboard ビルボードを有効にするか
+	/// @return 変換データ(GPU)
+	static TransformData EulerTransformToTransformData(const EulerTransform &eulerTransform, bool enableBillboard = false);
+
+	/// @brief クォータニオン変換データ(CPU)から変換データ(GPU)への変換
+	/// @param quaternionTransform クォータニオン変換データ(CPU)
+	/// @param enableBillboard ビルボードを有効にするか
+	/// @return 変換データ(GPU)
+	static TransformData QuaternionTransformToTransformData(const QuaternionTransform &quaternionTransform, bool enableBillboard = false);
 
 private:
 	Registry *registry_ = nullptr;

@@ -1,9 +1,9 @@
-#define NOMINMAX
 #include "Model.h"
 #include "EntityComponentSystem.h"
 #include "World.h"
 #include "VertexBuffer.h"
-#include "Texture.h"
+#include "Material.h"
+#include "InstanceData.h"
 #include "SkinCluster.h"
 #include "Matrix3x3.h"
 #include "Logger.h"
@@ -32,12 +32,6 @@ void ModelManager::LoadModel(std::string_view fileName) {
 
 	// モデルデータの読み込み
 	modelAsset->modelData = LoadModelData(std::string(fileName));
-
-	// テクスチャの読み込み
-	for (const MaterialData &materialData : modelAsset->modelData.materials) {
-		modelAsset->textureHandle.emplace_back(textureManager_->LoadTexture(materialData.textureFilePath));
-		modelAsset->enableMipMaps.emplace_back(true);
-	}
 	
 	// モデル名の設定
 	timer.End();
@@ -280,8 +274,10 @@ void ModelInspector::Draw([[maybe_unused]] uint32_t entity) {
 	if (ImGui::TreeNode("Model")) {
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			if (ImGuiManager::Combo("Model", model->name, modelManager_->GetModelNames())) {
-				registry_->AddComponent(entity, DirtyTransformationMatrix{});
-				registry_->AddComponent(entity, DirtyTextureData{});
+				registry_->AddComponent(entity, DirtyTransform{});
+				registry_->AddComponent(entity, DirtyTransformData{});
+				registry_->AddComponent(entity, DirtyMaterial{});
+				registry_->AddComponent(entity, DirtyInstanceData{});
 				registry_->AddComponent(entity, DirtyIndirectCommandData{});
 			}
 

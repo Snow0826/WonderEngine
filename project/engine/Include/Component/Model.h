@@ -63,10 +63,8 @@ struct ModelData final {
 
 /// @brief モデルアセット
 struct ModelAsset final {
-	ModelData modelData;					// モデルデータ
-	std::vector<uint32_t> textureHandle;	// テクスチャハンドル
-	std::vector<bool> enableMipMaps;		// ミップマップ有効フラグ
-	uint32_t skinClusterHandle = 0;			// スキンクラスターハンドル
+	ModelData modelData;			// モデルデータ
+	uint32_t skinClusterHandle = 0; // スキンクラスターハンドル
 };
 
 /// @brief モデル
@@ -74,7 +72,6 @@ struct Model final {
 	std::string name;	// モデル名
 };
 
-class TextureManager;
 class MeshManager;
 class SkinClusterManager;
 
@@ -82,14 +79,12 @@ class SkinClusterManager;
 class ModelManager final {
 public:
 	/// @brief コンストラクタ
-	/// @param textureManager テクスチャマネージャー
 	/// @param meshManager メッシュマネージャー
 	/// @param skinClusterManager スキンクラスターマネージャー
 	/// @param registry レジストリ
 	/// @param logStream ログストリーム
-	ModelManager(TextureManager *textureManager, MeshManager *meshManager, SkinClusterManager *skinClusterManager, std::ofstream *logStream)
-		: textureManager_(textureManager)
-		, meshManager_(meshManager)
+	ModelManager(MeshManager *meshManager, SkinClusterManager *skinClusterManager, std::ofstream *logStream)
+		: meshManager_(meshManager)
 		, skinClusterManager_(skinClusterManager)
 		, logStream_(logStream) {
 	}
@@ -117,7 +112,6 @@ public:
 	static Matrix4x4 MakeLocalMatrix(const Node &node);
 
 private:
-	TextureManager *textureManager_ = nullptr;			// テクスチャマネージャー
 	MeshManager *meshManager_ = nullptr;				// メッシュマネージャー
 	SkinClusterManager *skinClusterManager_ = nullptr;	// スキンクラスターマネージャー
 	std::ofstream *logStream_ = nullptr;				// ログ出力用のストリーム

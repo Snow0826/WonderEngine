@@ -1,8 +1,8 @@
-#define NOMINMAX
 #include "TreeGenerator.h"
-#include "TreeEntityManager.h"
+#include "EntityManager.h"
 #include "EntityComponentSystem.h"
 #include "Primitive.h"
+#include "Texture.h"
 #include "TreeSpeciesDatabase.h"
 #include "Interpolation.h"
 #include "Random.h"
@@ -42,7 +42,7 @@ Primitive TreeGenerator::Generate(const TreeConfig &tree) {
 	Logger::Log(*logStream_, "Number of branches: " + std::to_string(branches_.size()) + "\n");
 	CalculateRadius(branches_.front().get(), tree);
 	CreateBranchFrame();
-	return primitiveGenerator_->CreateTree("TreeMesh" + std::to_string(treeMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
+	return primitiveGenerator_->CreateBranch("TreeMesh" + std::to_string(treeMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
 }
 
 LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
@@ -149,6 +149,7 @@ void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, u
 
 void TreeGenerator::GenerateRootBranch() {
 	auto root = std::make_unique<Branch>();
+	root->isTrunk = true;
 	AddBranchToGrid(root.get());
 	branches_.emplace_back(std::move(root));
 }
@@ -166,6 +167,7 @@ void TreeGenerator::GenerateTrunk(float trunkHeight, float branchLength) {
 		trunkSegment->position = parent->position + trunkSegment->direction * branchLength;
 		trunkSegment->parent = parent;
 		trunkSegment->generation = parent->generation + 1;
+		trunkSegment->isTrunk = true;
 		parent->children.emplace_back(trunkSegment.get());
 		AddBranchToGrid(trunkSegment.get());
 		parent = trunkSegment.get();
@@ -483,13 +485,15 @@ void TreeConfigInspector::Draw([[maybe_unused]] uint32_t entity) {
 			ImGui::DragScalar("MaxBranches", ImGuiDataType_U32, &treeConfig->maxBranches, 1, &minValue, &maxValue);
 
 			if (ImGui::Button("Generate")) {
+				uint32_t textureHandle = textureManager_->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
+				uint32_t branchMaterialEntity = entityManager_->CreateMaterialEntity(textureHandle);
 				Primitive treePrimitive = treeGenerator_->Generate(*treeConfig);
-				uint32_t treeEntity = treeEntityManager_->CreateEntity(treePrimitive, { 0.0f, 0.0f, 0.0f });
-				treeEntities_.emplace_back(treeEntity);
+				uint32_t branchEntity = entityManager_->CreateBranchEntity(treePrimitive, branchMaterialEntity);
+				branchEntities_.emplace_back(branchEntity);
 			}
 
-			if (ImGui::Button("Delete") && !treeEntities_.empty()) {
-				treeEntityManager_->DestroyEntity(treeEntities_.back());
+			if (ImGui::Button("Delete") && !branchEntities_.empty()) {
+				entityManager_->DestroyEntity(branchEntities_.back());
 			}
 		}
 		ImGui::TreePop();

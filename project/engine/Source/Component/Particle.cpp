@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "Particle.h"
 #include "Device.h"
 #include "Mesh.h"
@@ -52,7 +51,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, MeshType mesh
 			particleGroup.meshName = name + "Cylinder";
 			meshManager_->CreateCylinder(particleGroup.meshName, 32, 1.0f, 1.0f, 3.0f, false);
 			break;
-		case MeshType::kTree:
+		case MeshType::kBranch:
 			break;
 		case MeshType::kCountOfMeshType:
 			break;

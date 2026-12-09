@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "CapsuleRenderer.h"
 #include "EntityComponentSystem.h"
 #include "DebugRenderer.h"

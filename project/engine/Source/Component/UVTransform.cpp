@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "UVTransform.h"
 #include "EntityComponentSystem.h"
 #include "Material.h"

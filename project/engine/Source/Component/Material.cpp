@@ -1,11 +1,21 @@
-#define NOMINMAX
 #include "Material.h"
 #include "EntityComponentSystem.h"
+#include "UVTransform.h"
+#include "GPUDataPool.h"
 #include <string>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif // USE_IMGUI
+
+void MaterialSystem::TransferMaterial(GPUDataPool<Material> &pool) {
+	registry_->ForEach<Material, Index<Material>, DirtyMaterial>([&](uint32_t entity, Material *material, Index<Material> *index, DirtyMaterial *dirtyMaterial) {
+		if (auto uvTransform = registry_->GetComponent<UVTransform>(entity)) {
+			material->uvTransformMatrix = MakeAffineMatrix(uvTransform->scale, uvTransform->rotate, uvTransform->translate);
+		}
+		pool.Update(*index, *material);
+		}, exclude<Disabled>());
+}
 
 void MaterialInspector::Draw([[maybe_unused]] uint32_t entity) {
 #ifdef USE_IMGUI
@@ -16,11 +26,19 @@ void MaterialInspector::Draw([[maybe_unused]] uint32_t entity) {
 				registry_->AddComponent(entity, DirtyMaterial{});
 			}
 
+			if (ImGui::InputScalar("textureHandle", ImGuiDataType_U32, &material->textureHandle)) {
+				registry_->AddComponent(entity, DirtyMaterial{});
+			}
+
 			if (ImGui::Checkbox("enableLighting", reinterpret_cast<bool *>(&material->enableLighting))) {
 				registry_->AddComponent(entity, DirtyMaterial{});
 			}
 
 			if (ImGui::Checkbox("enableFlipV", reinterpret_cast<bool *>(&material->enableFlipV))) {
+				registry_->AddComponent(entity, DirtyMaterial{});
+			}
+
+			if (ImGui::Checkbox("enableMipmaps", reinterpret_cast<bool *>(&material->enableMipmaps))) {
 				registry_->AddComponent(entity, DirtyMaterial{});
 			}
 

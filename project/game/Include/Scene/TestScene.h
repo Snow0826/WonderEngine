@@ -1,9 +1,6 @@
 #pragma once
 #include "BaseScene.h"
 
-class Player;
-class CameraController;
-
 /// @brief テストシーン
 class TestScene : public BaseScene {
 public:
@@ -19,4 +16,7 @@ public:
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
 	void OnUpdate(float deltaTime) override;
+
+private:
+	std::unique_ptr<DebugCamera> debugCamera_;	// デバッグカメラ
 };

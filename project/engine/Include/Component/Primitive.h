@@ -7,12 +7,9 @@
 struct Primitive final {
 	std::string meshName;			// メッシュ名
 	std::string textureFilePath;	// テクスチャファイルパス
-	uint32_t textureHandle = 0;		// テクスチャハンドル
-	bool enableMipMaps = false;		// ミップマップの有効化
 };
 
 class MeshManager;
-class TextureManager;
 struct BranchMesh;
 
 /// @brief プリミティブジェネレーター
@@ -20,11 +17,7 @@ class PrimitiveGenerator final {
 public:
 	/// @brief コンストラクタ
 	/// @param meshManager メッシュマネージャー
-	/// @param textureManager テクスチャマネージャー
-	PrimitiveGenerator(MeshManager *meshManager, TextureManager *textureManager)
-		: meshManager_(meshManager)
-		, textureManager_(textureManager) {
-	}
+	PrimitiveGenerator(MeshManager *meshManager) : meshManager_(meshManager) {}
 
 	/// @brief 平面の作成
 	/// @param meshName メッシュ名
@@ -37,7 +30,7 @@ public:
 	/// @param textureFileName テクスチャファイル名
 	/// @return 立方体
 	Primitive CreateBox(const std::string &meshName, const std::string &textureFileName);
-	
+
 	/// @brief 円環の作成
 	/// @param meshName メッシュ名
 	/// @param divide 分割数
@@ -46,7 +39,7 @@ public:
 	/// @param textureFileName テクスチャファイル名
 	/// @return 円環
 	Primitive CreateRing(const std::string &meshName, uint32_t divide, float outerRadius, float innerRadius, const std::string &textureFileName);
-	
+
 	/// @brief 円柱の作成
 	/// @param meshName メッシュ名
 	/// @param divide 分割数
@@ -58,23 +51,22 @@ public:
 	/// @return 円柱
 	Primitive CreateCylinder(const std::string &meshName, uint32_t divide, float topRadius, float bottomRadius, float height, bool cap, const std::string &textureFileName);
 
-	/// @brief 木の作成
+	/// @brief 枝の作成
 	/// @param meshName メッシュ名
 	/// @param branchMesh 枝のメッシュ
 	/// @param lengthSegments スプライン方向の分割数
 	/// @param radialSegments 円周方向の分割数
 	/// @param uvScale UVスケール
 	/// @param textureFileName テクスチャファイル名
-	/// @return 木
-	Primitive CreateTree(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureFileName);
+	/// @return 枝
+	Primitive CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureFileName);
 
 	/// @brief 作成されたメッシュ名のリストを取得する
 	/// @return 作成されたメッシュ名のリスト
 	const std::vector<std::string> &GetMeshNames() const { return meshNames_; }
 
 private:
-	MeshManager *meshManager_ = nullptr;		// メッシュマネージャー
-	TextureManager *textureManager_ = nullptr;	// テクスチャマネージャー
+	MeshManager *meshManager_ = nullptr;	// メッシュマネージャー
 	std::vector<std::string> meshNames_;	// 作成されたメッシュ名のリスト
 };
 

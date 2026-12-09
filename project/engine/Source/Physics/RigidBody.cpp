@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "RigidBody.h"
 #include "EntityComponentSystem.h"
 #include "Transform.h"

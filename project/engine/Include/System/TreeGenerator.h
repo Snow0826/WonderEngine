@@ -44,6 +44,7 @@ struct Branch final {
 	std::vector<Branch *> children;	// 子の枝
 	Vector3 growDirection;	// 成長方向
 	uint32_t growCount = 0;	// 成長カウント
+	bool isTrunk = false;	// 幹かどうか
 };
 
 /// @brief 枝の経路上の点
@@ -158,14 +159,14 @@ public:
 	/// @return 枝の数
 	uint32_t GetBranchCount() const { return static_cast<uint32_t>(branches_.size()); }
 
-	/// @brief 葉の枝かどうかを取得
+	/// @brief 幹かどうかを取得
 	/// @param branchIndex 枝のインデックス
-	/// @return 葉の枝かどうか
-	bool IsLeafBranch(uint32_t branchIndex) const {
+	/// @return 幹かどうか
+	bool IsTrunk(uint32_t branchIndex) const {
 		if (branchIndex >= branches_.size()) {
 			return false;
 		}
-		return branches_[branchIndex]->children.empty();
+		return branches_[branchIndex]->isTrunk;
 	}
 
 private:
@@ -270,7 +271,8 @@ private:
 };
 
 class Registry;
-class TreeEntityManager;
+class TextureManager;
+class EntityManager;
 
 /// @brief 木の設定インスペクター
 class TreeConfigInspector {
@@ -278,11 +280,13 @@ public:
 	/// @brief コンストラクタ
 	/// @param registry レジストリ
 	/// @param treeGenerator 木の生成器
-	/// @param treeEntityManager 木のエンティティマネージャー
-	TreeConfigInspector(Registry *registry, TreeGenerator *treeGenerator, TreeEntityManager *treeEntityManager)
+	/// @param textureManager テクスチャマネージャー
+	/// @param entityManager エンティティマネージャー
+	TreeConfigInspector(Registry *registry, TreeGenerator *treeGenerator, TextureManager *textureManager, EntityManager *entityManager)
 		: registry_(registry)
 		, treeGenerator_(treeGenerator)
-		, treeEntityManager_(treeEntityManager) {
+		, textureManager_(textureManager)
+		, entityManager_(entityManager) {
 	}
 
 	/// @brief 木の設定インスペクターの描画
@@ -292,6 +296,7 @@ public:
 private:
 	Registry *registry_ = nullptr;	// レジストリ
 	TreeGenerator *treeGenerator_ = nullptr;	// 木の生成器
-	TreeEntityManager *treeEntityManager_ = nullptr;	// 木のエンティティマネージャー
-	std::vector<uint32_t> treeEntities_;	// 木のエンティティリスト
+	TextureManager *textureManager_ = nullptr;	// テクスチャマネージャー
+	EntityManager *entityManager_ = nullptr;	// エンティティマネージャー
+	std::vector<uint32_t> branchEntities_;	// 枝のエンティティリスト
 };

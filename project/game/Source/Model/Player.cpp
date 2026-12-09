@@ -1,12 +1,13 @@
 #include "Player.h"
 #include "EntityComponentSystem.h"
 #include "World.h"
-#include "InstanceAllocator.h"
+#include "GPUDataPool.h"
 #include "Model.h"
-#include "Material.h"
+#include "InstanceData.h"
 #include "RigidBody.h"
 #include "Footprint.h"
 #include "SphereRenderer.h"
+#include <cassert>
 
 namespace {
 	constexpr float kMiu = 0.5f;		// 摩擦係数
@@ -15,19 +16,22 @@ namespace {
 	constexpr Vector3 kWorldUp = { 0.0f, 1.0f, 0.0f };	// ワールド座標系の上方向ベクトル
 }
 
-void Player::Initialize() {
+void Player::Initialize(uint32_t materialEntity) {
+	auto materialIndex = registry_->GetComponent<Index<Material>>(materialEntity);
+	assert(materialIndex);
+
+	QuaternionTransform transform{ .translate = Vector3{ 0.0f, 1.0f, 0.0f } };
+	Index<TransformData> transformIndex = gpuDataPools_->transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(transform, false));
+	InstanceData instanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex->value };
 	entity_ = registry_->GenerateEntity();
 	registry_->AddComponent(entity_, Name{ .value = "Player" });
 	registry_->AddComponent(entity_, MeshType::kModel);
 	registry_->AddComponent(entity_, BlendMode::kBlendModeNone);
-	registry_->AddComponent(entity_, QuaternionTransform{ .translate = Vector3{ 0.0f, 1.0f, 0.0f } });
-	registry_->AddComponent(entity_, Material{ .environmentCoefficient = 0.0f });
-	registry_->AddComponent(entity_, DirtyTransform{});
-	registry_->AddComponent(entity_, DirtyTransformationMatrix{});
-	registry_->AddComponent(entity_, DirtyMaterial{});
-	registry_->AddComponent(entity_, DirtyTextureData{});
 	registry_->AddComponent(entity_, DirtyIndirectCommandData{});
-	registry_->AddComponent(entity_, instanceAllocator_->Allocate(entity_));
+	registry_->AddComponent(entity_, transform);
+	registry_->AddComponent(entity_, transformIndex);
+	registry_->AddComponent(entity_, instanceData);
+	registry_->AddComponent(entity_, gpuDataPools_->instanceDataPool->Allocator(instanceData));
 	registry_->AddComponent(entity_, Model{ .name = "sphere.obj" });
 	registry_->AddComponent(entity_, RigidBody{ .radius = 1.0f });
 	registry_->AddComponent(entity_, footprintManager_->CreateFootprint(entity_, { 1.0f, 1.0f, 1.0f, 1.0f }));

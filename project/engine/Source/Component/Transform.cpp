@@ -1,7 +1,6 @@
-#define NOMINMAX
 #include "Transform.h"
 #include "EntityComponentSystem.h"
-#include "InstanceAllocator.h"
+#include "GPUDataPool.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -14,13 +13,26 @@ void TransformSystem::Update() {
 		}, exclude<Disabled>());
 }
 
+void TransformSystem::TransferTransformData(GPUDataPool<TransformData> &pool) {
+	registry_->ForEach<Index<TransformData>, DirtyTransformData>([&](uint32_t entity, Index<TransformData> *index, DirtyTransformData *dirtyTransformData) {
+		TransformData transformData;
+		bool enableBillboard = registry_->HasComponent<EnableBillboard>(entity);
+		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
+			transformData = EulerTransformToTransformData(*eulerTransform, enableBillboard);
+		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
+			transformData = QuaternionTransformToTransformData(*quaternionTransform, enableBillboard);
+		}
+		pool.Update(*index, transformData);
+		}, exclude<Disabled>());
+}
+
 void TransformSystem::MarkDirty(uint32_t entity) {
 	if (!registry_->HasComponent<DirtyTransform>(entity)) {
 		registry_->AddComponent(entity, DirtyTransform{});
 	}
 
-	if (registry_->HasComponent<InstanceHandle>(entity)) {
-		registry_->AddComponent(entity, DirtyTransformationMatrix{});
+	if (!registry_->HasComponent<DirtyTransformData>(entity)) {
+		registry_->AddComponent(entity, DirtyTransformData{});
 	}
 
 	if (auto relationship = registry_->GetComponent<Relationship>(entity)) {
@@ -154,6 +166,24 @@ Vector3 TransformSystem::GetWorldPosition(uint32_t entity) {
 		worldPosition = { quaternionTransform->worldMatrix.m[3][0], quaternionTransform->worldMatrix.m[3][1], quaternionTransform->worldMatrix.m[3][2] };
 	}
 	return worldPosition;
+}
+
+TransformData TransformSystem::EulerTransformToTransformData(const EulerTransform &eulerTransform, bool enableBillboard) {
+	TransformData transformData;
+	transformData.scale = eulerTransform.scale;
+	transformData.rotate = Quaternion::EulerToQuaternion(eulerTransform.rotate);
+	transformData.translate = eulerTransform.translate;
+	transformData.enableBillboard = enableBillboard ? 1u : 0u;
+	return transformData;
+}
+
+TransformData TransformSystem::QuaternionTransformToTransformData(const QuaternionTransform &quaternionTransform, bool enableBillboard) {
+	TransformData transformData;
+	transformData.scale = quaternionTransform.scale;
+	transformData.rotate = quaternionTransform.rotate;
+	transformData.translate = quaternionTransform.translate;
+	transformData.enableBillboard = enableBillboard ? 1u : 0u;
+	return transformData;
 }
 
 void TransformSystem::UpdateWorldMatrix(uint32_t entity, const Matrix4x4 &parentWorldMatrix) {

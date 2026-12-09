@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "AABBRenderer.h"
 #include "EntityComponentSystem.h"
 #include "DebugRenderer.h"

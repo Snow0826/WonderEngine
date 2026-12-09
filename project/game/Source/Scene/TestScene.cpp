@@ -8,8 +8,10 @@
 #include "SkyboxFactory.h"
 #include "GroundFactory.h"
 #include "Primitive.h"
+#include "Texture.h"
 #include "TreeSpeciesDatabase.h"
-#include "TreeEntityManager.h"
+#include "EntityManager.h"
+#include "DebugCamera.h"
 #include "DirectionalLight.h"
 
 #ifdef USE_IMGUI
@@ -23,36 +25,46 @@ void TestScene::OnInitialize() {
 	// マネージャーの取得
 	SceneManager *sceneManager = GetSceneManager();
 	Registry *registry = GetRegistry();
-	InstanceAllocator *instanceAllocator = GetInstanceAllocator();
 	TreeGenerator *treeGenerator = GetTreeGenerator();
-	TreeEntityManager *treeEntityManager = GetTreeEntityManager();
+	EntityManager *entityManager = GetEntityManager();
+	Input *input = sceneManager->GetInput();
+	GPUDataPools *gpuDataPools = sceneManager->GetGPUDataPools();
 	MeshManager *meshManager = sceneManager->GetMeshManager();
 	TextureManager *textureManager = sceneManager->GetTextureManager();
 
 	// ジェネレーターの初期化
-	PrimitiveGenerator primitiveGenerator{ meshManager, textureManager };
+	PrimitiveGenerator primitiveGenerator{ meshManager };
 	SkyboxGenerator skyboxGenerator{ meshManager, textureManager };
 
 	// スカイボックスエンティティの作成
 	SkyboxFactory::Create(*registry, skyboxGenerator);
 
 	// 地面の作成
-	GroundFactory::Create(*registry, primitiveGenerator, *instanceAllocator);
+	GroundFactory::Create(*registry, primitiveGenerator, *textureManager, *gpuDataPools);
 
 	// 森の作成
 	const uint32_t kLeafPerBranch = 3;
-	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Cedar);
-	treeConfig.killRadius *= 1.5f;
+	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Pine);
 	Primitive treePrimitive = treeGenerator->Generate(treeConfig);
-	uint32_t treeEntity = treeEntityManager->CreateEntity(treePrimitive);
+	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
+	uint32_t branchMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
+	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
+	uint32_t whiteMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
+	uint32_t branchEntity = entityManager->CreateBranchEntity(treePrimitive, branchMaterialEntity);
 	const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh", "white8x8.png");
 	uint32_t branchCount = treeGenerator->GetBranchCount();
 	for (uint32_t i = 0; i < branchCount; i++) {
-		for (uint32_t j = 0; j < kLeafPerBranch; j++) {
-			LeafTransform leafTransform = treeGenerator->GetLeafTransform(i);
-			treeEntityManager->CreateLeafEntity(treeEntity, leafPrimitive, leafTransform.position, leafTransform.rotation, branchCount * kLeafPerBranch);
+		if (!treeGenerator->IsTrunk(i)) {
+			for (uint32_t j = 0; j < kLeafPerBranch; j++) {
+				LeafTransform leafTransform = treeGenerator->GetLeafTransform(i);
+				entityManager->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, leafTransform.position, leafTransform.rotation, branchEntity, branchCount * kLeafPerBranch);
+			}
 		}
 	}
+
+	// デバッグカメラの初期化
+	debugCamera_ = std::make_unique<DebugCamera>(registry, input);
+	debugCamera_->Initialize(GetCameraEntity(CameraType::kMainCamera));
 
 	// 平行光源の設定
 	auto directionalLight = registry->GetComponent<DirectionalLight>(GetDirectionalLightEntity());
@@ -81,5 +93,10 @@ void TestScene::OnUpdate(float deltaTime) {
 	// ゲームシーンへの切り替え
 	if (input->IsPressKey(DIK_3)) {
 		sceneManager->SetNextScene(std::make_unique<TestScene>());
+	}
+
+	// メインカメラの更新
+	if (!IsDebugCameraActive()) {
+		debugCamera_->Update();
 	}
 }

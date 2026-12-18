@@ -1,19 +1,17 @@
 #pragma once
+#include <GPUDataRangePool.h>
 #include <IndexAllocator.h>
-#include <Device.h>
-#include <Resource.h>
-#include <Logger.h>
 
-/// @brief GPUデータプール
+/// @brief GPUデータインデックスプール
 template<typename T>
-class GPUDataPool final {
+class GPUDataIndexPool final {
 public:
 	/// @brief コンストラクタ
 	/// @param device デバイス
 	/// @param capacity プールの容量
 	/// @param name プールの名前
 	/// @param logStream ログストリーム
-	explicit GPUDataPool(Device *device, uint32_t capacity, const std::string &name, std::ofstream &logStream)
+	explicit GPUDataIndexPool(Device *device, uint32_t capacity, const std::string &name, std::ofstream &logStream)
 		: indexAllocator_(std::make_unique<IndexAllocator<T>>(capacity)) {
 		DescriptorHeap *gpuCbvSrvUavDescriptorHeap = device->GetGpuCbvSrvUavDescriptorHeap();
 
@@ -71,6 +69,19 @@ public:
 		indexAllocator_->Free(index);
 	}
 
+	/// @brief GPUデータをクリアする
+	void Clear() {
+		indexAllocator_->Clear();
+		std::memset(mappedData_, 0, sizeof(T) * indexAllocator_->GetCapacity());
+	}
+
+	/// @brief GPUデータを取得する
+	/// @param index 取得するデータのインデックス
+	/// @return 取得したデータ
+	const T &GetData(Index<T> index) const {
+		return mappedData_[index.value];
+	}
+
 	/// @brief SRVハンドルを取得する
 	/// @return SRVハンドル
 	uint32_t GetSrvHandle() const {
@@ -86,11 +97,19 @@ private:
 
 struct TransformData;
 struct Material;
+struct LeafInfo;
 struct InstanceData;
+struct MeshInfoForAABB;
+struct VertexDataForAABB;
+struct DrawMeshData;
 
 /// @brief GPUデータプール群
 struct GPUDataPools final {
-	std::unique_ptr<GPUDataPool<TransformData>> transformDataPool;	// 変換データプール
-	std::unique_ptr<GPUDataPool<Material>> materialPool;			// マテリアルプール
-	std::unique_ptr<GPUDataPool<InstanceData>> instanceDataPool;	// インスタンスデータプール
+	std::unique_ptr<GPUDataIndexPool<TransformData>> transformDataPool;			// 変換データプール
+	std::unique_ptr<GPUDataIndexPool<Material>> materialPool;					// マテリアルプール
+	std::unique_ptr<GPUDataIndexPool<LeafInfo>> leafInfoPool;					// 葉情報プール
+	std::unique_ptr<GPUDataIndexPool<InstanceData>> instanceDataPool;			// インスタンスデータプール
+	std::unique_ptr<GPUDataIndexPool<MeshInfoForAABB>> meshInfoForAABBPool;		// AABB用メッシュ情報プール
+	std::unique_ptr<GPUDataIndexPool<DrawMeshData>> drawMeshDataPool;			// 描画用メッシュデータプール
+	std::unique_ptr<GPUDataRangePool<VertexDataForAABB>> vertexDataForAABBPool;	// AABB用頂点データプール
 };

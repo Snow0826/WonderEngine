@@ -1,4 +1,5 @@
 #include "Primitive.h"
+#include "DrawMeshData.h"
 #include "Mesh.h"
 #include "EntityComponentSystem.h"
 #include "World.h"
@@ -61,7 +62,7 @@ Primitive PrimitiveGenerator::CreateBranch(const std::string &meshName, const Br
 	return tree;
 }
 
-void PrimitiveInspector::Draw([[maybe_unused]] uint32_t entity) {
+void PrimitiveInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Primitive")) {
 		if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
@@ -70,16 +71,18 @@ void PrimitiveInspector::Draw([[maybe_unused]] uint32_t entity) {
 				registry_->AddComponent(entity, DirtyTransformData{});
 				registry_->AddComponent(entity, DirtyMaterial{});
 				registry_->AddComponent(entity, DirtyInstanceData{});
-				registry_->AddComponent(entity, DirtyIndirectCommandData{});
+				registry_->AddComponent(entity, DirtyDrawMeshData{});
 			}
 
-			if (ImGui::TreeNode(primitive->meshName.c_str())) {
-				size_t vertexCount = meshManager_->GetVertexCount(primitive->meshName);
-				uint32_t indexCount = meshManager_->GetIndexCount(primitive->meshName);
-				ImGui::Text("vertices: %zu", vertexCount);
-				ImGui::Text("indices: %zu", indexCount);
-				ImGui::Text("triangles: %zu", indexCount / 3);
-				ImGui::TreePop();
+			if (!primitive->meshName.empty()) {
+				if (ImGui::TreeNode(primitive->meshName.c_str())) {
+					size_t vertexCount = meshManager_->GetVertexCount(primitive->meshName);
+					uint32_t indexCount = meshManager_->GetIndexCount(primitive->meshName);
+					ImGui::Text("vertices: %zu", vertexCount);
+					ImGui::Text("indices: %zu", indexCount);
+					ImGui::Text("triangles: %zu", indexCount / 3);
+					ImGui::TreePop();
+				}
 			}
 		}
 		ImGui::TreePop();

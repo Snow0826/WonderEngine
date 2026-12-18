@@ -2,7 +2,9 @@
 #include "SampleScene.h"
 #include "TestScene.h"
 #include "EntityComponentSystem.h"
+#include "EntityName.h"
 #include "SceneManager.h"
+#include "GPUDataIndexPool.h"
 #include "Input.h"
 #include "Skybox.h"
 #include "SkyboxFactory.h"
@@ -10,6 +12,8 @@
 #include "Player.h"
 #include "CameraController.h"
 #include "Primitive.h"
+#include "Material.h"
+#include "LeafInfo.h"
 #include "Texture.h"
 #include "TreeSpeciesDatabase.h"
 #include "EntityManager.h"
@@ -51,18 +55,28 @@ void GameScene::OnInitialize() {
 	// 地面の作成
 	GroundFactory::Create(*registry, primitiveGenerator, *textureManager, *gpuDataPools);
 
+	// 木の設定エンティティの追加
+	LeafInfo editLeafInfo = MakeLeafInfo(TreeSpecies::Willow);
+	Entity entity = registry->GenerateEntity();
+	registry->AddComponent(entity, EntityName{ .value = "EditTree" });
+	registry->AddComponent(entity, MakeTreeConfig(TreeSpecies::Willow));
+	registry->AddComponent(entity, editLeafInfo);
+	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(editLeafInfo));
+
 	// 森の作成
 	uint32_t treeCount = 0;
 	const uint32_t kTreeSpeciesCount = 7;
 	const uint32_t kLeafPerBranch = 3;
-	std::array<Primitive, kTreeSpeciesCount> treePrimitives;
+	std::array<Primitive, kTreeSpeciesCount> branchPrimitives;
 	std::array<uint32_t, kTreeSpeciesCount> branchCounts;
 	std::array<std::vector<LeafTransform>, kTreeSpeciesCount> leafTransforms;
+	std::array<Entity, kTreeSpeciesCount> leafInfoEntities;
 	for (size_t i = 0; i < kTreeSpeciesCount; i++) {
 		TreeConfig treeConfig = MakeTreeConfig(static_cast<TreeSpecies>(i));
-		treeConfig.killRadius *= 1.5f;
-		treePrimitives[i] = treeGenerator->Generate(treeConfig);
+		branchPrimitives[i] = treeGenerator->Generate(treeConfig);
 		branchCounts[i] = treeGenerator->GetBranchCount();
+		LeafInfo leafInfo = MakeLeafInfo(static_cast<TreeSpecies>(i));
+		leafInfoEntities[i] = entityManager->CreateLeafInfoEntity(leafInfo);
 		for (uint32_t j = 0; j < branchCounts[i]; j++) {
 			if (!treeGenerator->IsTrunk(j)) {
 				for (uint32_t k = 0; k < kLeafPerBranch; k++) {
@@ -73,15 +87,17 @@ void GameScene::OnInitialize() {
 	}
 
 	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
-	uint32_t branchMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
+	Material material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
+	Entity branchMaterialEntity = entityManager->CreateMaterialEntity(material);
 	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
-	uint32_t whiteMaterialEntity = entityManager->CreateMaterialEntity(textureHandle);
+	material.textureHandle = textureHandle;
+	Entity whiteMaterialEntity = entityManager->CreateMaterialEntity(material);
 	for (uint32_t i = 0; i < samples.size(); i++) {
 		const Vector3 treePosition = { samples[i].x - kFieldWidth / 2.0f, 0.0f, samples[i].y - kFieldHeight / 2.0f };
-		uint32_t branchEntity = entityManager->CreateBranchEntity(treePrimitives[i % kTreeSpeciesCount], branchMaterialEntity, treePosition);
+		Entity branchEntity = entityManager->CreateBranchEntity(branchPrimitives[i % kTreeSpeciesCount], branchMaterialEntity, treePosition);
 		const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh" + std::to_string(treeCount++), "white8x8.png");
 		for (const LeafTransform &leafTransform : leafTransforms[i % kTreeSpeciesCount]) {
-			entityManager->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, treePosition + leafTransform.position, leafTransform.rotation, branchEntity, static_cast<uint32_t>(leafTransforms[i % kTreeSpeciesCount].size()));
+			entityManager->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, leafInfoEntities[i % kTreeSpeciesCount], treePosition + leafTransform.position, leafTransform.rotation, branchEntity, static_cast<uint32_t>(leafTransforms[i % kTreeSpeciesCount].size()));
 		}
 	}
 	Logger::Log(*logStream, "TreeCount: " + std::to_string(treeCount) + "\n");
@@ -98,11 +114,6 @@ void GameScene::OnInitialize() {
 	// 平行光源の設定
 	auto directionalLight = registry->GetComponent<DirectionalLight>(GetDirectionalLightEntity());
 	directionalLight->direction = { 0.5f, -1.0f, 0.2f };
-
-	// 木の設定エンティティの追加
-	uint32_t entity = registry->GenerateEntity();
-	registry->AddComponent(entity, Name{ .value = "TreeConfig" });
-	registry->AddComponent(entity, MakeTreeConfig(TreeSpecies::Willow));
 }
 
 void GameScene::OnUpdate(float deltaTime) {

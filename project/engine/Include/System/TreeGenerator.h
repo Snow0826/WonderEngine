@@ -1,6 +1,7 @@
 #pragma once
 #include "Vector3.h"
 #include "Quaternion.h"
+#include <Entity.h>
 #include <vector>
 #include <unordered_map>
 #include <memory>
@@ -39,7 +40,6 @@ struct Branch final {
 	Vector3 position;	// 位置
 	Vector3 direction = { 0.0f, 1.0f, 0.0f };	// 方向
 	float radius = 0.0f;	// 半径
-	uint32_t generation = 0;	// 根からの世代数
 	Branch *parent = nullptr;	// 親の枝
 	std::vector<Branch *> children;	// 子の枝
 	Vector3 growDirection;	// 成長方向
@@ -106,9 +106,6 @@ struct TreeConfig final {
 	TreeCrown crown;	// 樹冠
 	uint32_t leafCount = 5000;	// 葉の数
 	float minRadius = 0.01f;	// 枝の最小半径
-	float branchRadius = 0.18f;	// 基準となる枝半径
-	float tipRadius = 0.018f;	// 枝先の最小半径
-	bool useRadiusTaper = false;	// 世代に応じた半径テーパーを使う
 	float gamma = 2.0f;	// 枝の半径計算のガンマ値
 	float influenceRadius = 16.0f;	// 影響半径
 	float killRadius = 1.6f;	// 消滅半径
@@ -178,7 +175,7 @@ private:
 	std::unordered_map<GridCell, std::vector<Branch *>, GridCellHash> branchGrid_;	// グリッドセルごとの枝のマップ
 	float gridCellSize_ = 1.0f;	// グリッドセルのサイズ
 	std::mt19937 randomEngine_;	// 乱数生成器
-	uint32_t treeMeshCounter_ = 0;	// 木のメッシュカウンター
+	uint32_t branchMeshCounter_ = 0;	// 枝のメッシュカウンター
 
 	/// @brief 葉の生成
 	/// @param crown 樹冠
@@ -280,23 +277,27 @@ public:
 	/// @brief コンストラクタ
 	/// @param registry レジストリ
 	/// @param treeGenerator 木の生成器
+	/// @param primitiveGenerator プリミティブジェネレーター
 	/// @param textureManager テクスチャマネージャー
 	/// @param entityManager エンティティマネージャー
-	TreeConfigInspector(Registry *registry, TreeGenerator *treeGenerator, TextureManager *textureManager, EntityManager *entityManager)
+	TreeConfigInspector(Registry *registry, TreeGenerator *treeGenerator, PrimitiveGenerator *primitiveGenerator, TextureManager *textureManager, EntityManager *entityManager)
 		: registry_(registry)
 		, treeGenerator_(treeGenerator)
+		, primitiveGenerator_(primitiveGenerator)
 		, textureManager_(textureManager)
 		, entityManager_(entityManager) {
 	}
 
 	/// @brief 木の設定インスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
 	TreeGenerator *treeGenerator_ = nullptr;	// 木の生成器
+	PrimitiveGenerator *primitiveGenerator_ = nullptr;	// プリミティブジェネレーター
 	TextureManager *textureManager_ = nullptr;	// テクスチャマネージャー
 	EntityManager *entityManager_ = nullptr;	// エンティティマネージャー
-	std::vector<uint32_t> branchEntities_;	// 枝のエンティティリスト
+	std::vector<Entity> branchEntities_;	// 枝のエンティティリスト
+	std::vector<std::vector<Entity>> leafEntities_;	// 葉のエンティティリスト
 };

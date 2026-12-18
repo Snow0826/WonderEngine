@@ -1,6 +1,7 @@
 #pragma once
 #include "Vector3.h"
 #include "Matrix3x3.h"
+#include <Entity.h>
 
 /// @brief 剛体
 struct RigidBody final {
@@ -29,13 +30,13 @@ public:
 	/// @param deltaTime デルタタイム
 	/// @param entityA エンティティA
 	/// @param entityB エンティティB
-	void Reflect(float deltaTime, uint32_t entityA, uint32_t entityB);
+	void Reflect(float deltaTime, Entity entityA, Entity entityB);
 
 	/// @brief 力の反射
 	/// @param deltaTime デルタタイム
 	/// @param entityA エンティティA
 	/// @param entityB エンティティB
-	void ReflectImpulse(float deltaTime, uint32_t entityA, uint32_t entityB);
+	void ReflectImpulse(float deltaTime, Entity entityA, Entity entityB);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -62,7 +63,7 @@ public:
 	
 	/// @brief 剛体インスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;

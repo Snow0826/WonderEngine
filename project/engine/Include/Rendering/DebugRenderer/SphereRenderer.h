@@ -1,5 +1,5 @@
 #pragma once
-#include <cstdint>
+#include <Entity.h>
 
 /// @brief 球レンダラー
 struct SphereRenderer final {};
@@ -32,7 +32,7 @@ public:
 
 	/// @brief 球インスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

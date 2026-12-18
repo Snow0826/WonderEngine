@@ -2,6 +2,7 @@
 #include "Vector3.h"
 #include "Matrix4x4.h"
 #include <numbers>
+#include <Entity.h>
 
 /// @brief カメラ
 struct Camera final {
@@ -29,13 +30,13 @@ struct CameraPosition final {
 	Vector3 worldPosition;	// ワールド座標
 };
 
-struct QuaternionTransform;
+struct CommonTransform;
 
 /// @brief ビュー単位データの作成
 /// @param camera カメラ
-/// @param transform 変換データ
+/// @param transform 共通変換データ(CPU)
 /// @return ビュー単位データ
-PerViewData MakePerView(const Camera &camera, const QuaternionTransform &transform);
+PerViewData MakePerView(const Camera &camera, const CommonTransform &transform);
 
 class Registry;
 
@@ -48,7 +49,7 @@ public:
 
 	/// @brief レンダリングカメラの切り替え
 	/// @param cameraEntity カメラエンティティ
-	void SwitchRenderingCamera(uint32_t cameraEntity);
+	void SwitchRenderingCamera(Entity cameraEntity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -63,7 +64,7 @@ public:
 
 	/// @brief カメラインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

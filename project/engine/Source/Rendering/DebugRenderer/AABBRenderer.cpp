@@ -9,17 +9,16 @@
 
 void AABBRenderSystem::Update() {
 #ifdef DRAW_LINE
-	registry_->ForEach<Collision::AABB, AABBRenderer>([&](uint32_t entity, Collision::AABB *aabb, AABBRenderer *aabbRenderer) {
+	registry_->ForEach<Collision::AABB, AABBRenderer>([&](Entity entity, Collision::AABB *aabb, AABBRenderer *aabbRenderer) {
 		debugRenderer_->AddAABB(*aabb);
 		}, exclude<Disabled>());
 #endif // DRAW_LINE
 }
 
-void AABBInspector::Draw([[maybe_unused]] uint32_t entity) {
+void AABBInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("AABB")) {
-		Collision::AABB *aabb = registry_->GetComponent<Collision::AABB>(entity);
-		if (aabb) {
+		if (auto aabb = registry_->GetComponent<Collision::AABB>(entity)) {
 			ImGui::DragFloat3("min", &aabb->min.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat3("max", &aabb->max.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 		}

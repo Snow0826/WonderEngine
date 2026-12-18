@@ -11,18 +11,6 @@
 #include <memory>
 #include <d3d12.h>
 
-/// @brief AABB用のメッシュ情報
-struct MeshInfoForAABB final {
-	uint32_t vertexOffset = 0;	// 頂点オフセット
-	uint32_t vertexCount = 0;	// 頂点数
-	uint32_t aabbIndex = 0;		// AABBインデックス
-};
-
-/// @brief AABB用の頂点データ
-struct VertexDataForAABB final {
-	Vector4 position;	// 位置
-};
-
 /// @brief uint型4要素ベクトル
 struct Uint4 final {
 	uint32_t x = 0;
@@ -67,8 +55,8 @@ struct CullingMeshData final {
 /// @brief カリングサブオブジェクトデータ(GPU)
 struct CullingSubObjectData final {
 	CullingMeshData cullingMeshData;	// カリングメッシュデータ
-	uint32_t instanceOffset;	// インスタンスオフセット
-	uint32_t instanceCount;		// インスタンス数
+	uint32_t instanceOffset = 0;		// インスタンスオフセット
+	uint32_t instanceCount = 0;			// インスタンス数
 };
 
 /// @brief カリングオブジェクトデータ(GPU)
@@ -93,21 +81,9 @@ struct ObjectHandle final {
 
 /// @brief サブオブジェクトデータ
 struct SubObjectData final {
-	uint32_t parentEntity = 0;	// 親エンティティ
+	Entity parentEntity = 0;	// 親エンティティ
 	uint32_t instanceCount = 0;	// インスタンス数
 };
-
-/// @brief 間接コマンド用メッシュデータ(GPU)
-#pragma pack(push, 1)
-struct IndirectCommandMeshData final {
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView;	// 頂点バッファビュー
-	D3D12_INDEX_BUFFER_VIEW indexBufferView;	// インデックスバッファビュー
-	uint32_t indexCount = 0;					// インデックス数
-};
-#pragma pack(pop)
-
-/// @brief 間接コマンド用データが変更されたフラグ
-struct DirtyIndirectCommandData final {};
 
 /// @brief サブオブジェクト用集計状態データ(GPU)
 struct SubObjectState final {
@@ -274,10 +250,7 @@ enum class StructuredBufferType {
 	kSpotLight,						// スポットライト
 	kSdSphereData,					// 球状SDFデータ
 	kSdBoxData,						// ボックスSDFデータ
-	kMeshInfoForAABB,				// AABB用のメッシュ情報
-	kVertexDataForAABB,				// AABB用の頂点データ
 	kCullingObjectData,				// カリングオブジェクトデータ
-	kIndirectCommandMeshData,		// 間接コマンド用メッシュデータ
 	kFootprint,						// フットプリント
 	kCountOfStructuredBufferType	// 構造化バッファの種類の数
 };
@@ -334,6 +307,10 @@ public:
 	/// @brief 最大インスタンス数を取得
 	/// @return 最大インスタンス数
 	constexpr uint32_t GetMaxInstances() const { return kMaxInstances; }
+
+	/// @brief 最大メッシュ数を取得
+	/// @return 最大メッシュ数
+	constexpr uint32_t GetMaxMeshes() const { return kMaxMeshes; }
 
 	/// @brief キューあたりの最大コマンド数を取得
 	/// @return キューあたりの最大コマンド数
@@ -531,15 +508,16 @@ private:
 	using ConstantBuffers = std::array<std::unique_ptr<ConstantBuffer>, static_cast<size_t>(ConstantBufferType::kCountOfConstantBufferType)>;
 	using StructuredBuffers = std::array<std::unique_ptr<Resource>, static_cast<size_t>(StructuredBufferType::kCountOfStructuredBufferType)>;
 	using StructuredBufferHandles = std::array<uint32_t, static_cast<size_t>(StructuredBufferType::kCountOfStructuredBufferType)>;
+	static inline constexpr uint32_t kMaxPerView = 3;					// 最大ビュー単位データ数
+	static inline constexpr uint32_t kMaxDirectionalLight = 1;			// 最大平行光源数
 	static inline constexpr uint32_t kMaxLine = 65536;					// 最大ライン数
 	static inline constexpr uint32_t kMaxPointLight = 1;				// 最大点光源数
 	static inline constexpr uint32_t kMaxSpotLight = 1;					// 最大スポットライト数
 	static inline constexpr uint32_t kMaxSdBoxData = 1;					// 最大ボックスSDF数
 	static inline constexpr uint32_t kMaxSdSphereData = 1;				// 最大球状SDF数
-	static inline constexpr uint32_t kMaxObject = 10000;				// 最大オブジェクト数
-	static inline constexpr uint32_t kMaxInstances = 3000000;			// 最大インスタンス数
-	static inline constexpr uint32_t kMaxMeshes = 1024;					// 最大メッシュ数
-	static inline constexpr uint32_t kMaxVertices = 1000000;			// 最大頂点数
+	static inline constexpr uint32_t kMaxObject = 3000;					// 最大オブジェクト数
+	static inline constexpr uint32_t kMaxInstances = 12000000;			// 最大インスタンス数
+	static inline constexpr uint32_t kMaxMeshes = 3000;					// 最大メッシュ数
 	static inline constexpr uint32_t kMaxFootprint = 1;					// 最大フットプリント数
 	static inline constexpr uint32_t kMaxCommandPerQueue = 1024;		// コマンドキューあたりの最大コマンド数
 	Registry *registry_ = nullptr;										// レジストリ
@@ -584,10 +562,7 @@ private:
 	Rendering::Line *lineData_ = nullptr;								// ラインデータ
 	PointLight *pointLightData_ = nullptr;								// 点光源データ
 	SpotLight *spotLightData_ = nullptr;								// スポットライトデータ
-	MeshInfoForAABB *meshInfoForAABB_ = nullptr;						// AABB用のメッシュ情報
-	VertexDataForAABB *vertexDataForAABB_ = nullptr;					// AABB用の頂点データ
 	CullingObjectData *cullingObjectData_ = nullptr;					// カリングオブジェクトデータ
-	IndirectCommandMeshData *indirectCommandMeshData_ = nullptr;		// 間接コマンド用メッシュデータ
 	SdSphereData *sdSphereData_ = nullptr;								// 球状SDFデータ
 	SdBoxData *sdBoxData_ = nullptr;									// ボックスSDFデータ
 	uint32_t mipLevels_ = 0;											// ミップレベル数

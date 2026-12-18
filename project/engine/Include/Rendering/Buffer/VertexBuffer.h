@@ -38,7 +38,7 @@ public:
 
 	/// @brief 頂点数を取得する
 	/// @return 頂点数
-	size_t GetVertices() const { return vertices_; }
+	uint32_t GetVertices() const { return static_cast<uint32_t>(vertices_); }
 
 private:
 	std::unique_ptr<Resource> resource_ = nullptr;		// リソース

@@ -40,7 +40,7 @@ Frustum MakeFrustum(const PerViewData &viewProjection) {
 
 void FrustumRenderSystem::Update() {
 #ifdef DRAW_LINE
-	registry_->ForEach<Camera, QuaternionTransform, MainCamera, FrustumRenderer>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform, MainCamera *cullingCamera, FrustumRenderer *frustumRenderer) {
+	registry_->ForEach<Camera, CommonTransform, MainCamera, FrustumRenderer>([&](Entity entity, Camera *camera, CommonTransform *transform, MainCamera *cullingCamera, FrustumRenderer *frustumRenderer) {
 		// ビュー行列とプロジェクション行列の計算
 		PerViewData perViewData = MakePerView(*camera, *transform);
 

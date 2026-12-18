@@ -1,7 +1,8 @@
 #include "InspectorWindow.h"
 #include "EntityComponentSystem.h"
-#include "ComponentDrawerRegistry.h"
+#include "ComponentInspectorRegistry.h"
 #include "SelectionContext.h"
+#include "EntityName.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -9,13 +10,13 @@
 
 void InspectorWindow::Draw() {
 #ifdef USE_IMGUI
-	if (selection_->selectedEntity == UINT32_MAX || !isOpen_) {
+	if (selection_->selectedEntity == std::numeric_limits<Entity>::max() || !isOpen_) {
 		return;
 	}
 
 	// ウィンドウの描画
 	if (ImGui::Begin("Inspector", &isOpen_)) {
-		auto name = registry_->GetComponent<Name>(selection_->selectedEntity);
+		auto name = registry_->GetComponent<EntityName>(selection_->selectedEntity);
 		if (name && !name->value.empty()) {
 			ImGui::Text("%s", name->value.c_str());
 		} else {
@@ -27,6 +28,9 @@ void InspectorWindow::Draw() {
 
 		// タグコンポーネントの描画
 		DrawTagComponents(selection_->selectedEntity);
+
+		// コンポーネントの追加
+		AddComponents(selection_->selectedEntity);
 	}
 	ImGui::End();
 #endif // USE_IMGUI
@@ -38,11 +42,12 @@ void InspectorWindow::Edit() {
 #endif // USE_IMGUI
 }
 
-void InspectorWindow::DrawComponents(uint32_t entity) {
-	const auto &componentDrawers = componentDrawerRegistry_->GetComponentDrawers();
-	for (size_t i = 0; i < componentDrawers.size(); ++i) {
+void InspectorWindow::DrawComponents([[maybe_unused]] Entity entity) {
+#ifdef USE_IMGUI
+	const auto &componentInspectors = componentInspectorRegistry_->GetComponentInspectors();
+	for (size_t i = 0; i < componentInspectors.size(); ++i) {
 		// コンポーネント描画関数が登録されていない場合はスキップ
-		if (!componentDrawers[i]) {
+		if (!componentInspectors[i].drawFunc) {
 			continue;
 		}
 
@@ -52,28 +57,73 @@ void InspectorWindow::DrawComponents(uint32_t entity) {
 		}
 
 		// コンポーネントの描画
-		componentDrawers[i](entity);
-	}
-}
+		componentInspectors[i].drawFunc(entity);
 
-void InspectorWindow::DrawTagComponents([[maybe_unused]] uint32_t entity) {
-#ifdef USE_IMGUI
-	const auto &tagComponents = componentDrawerRegistry_->GetTagComponents();
-	for (size_t i = 0; i < tagComponents.size(); i++) {
-		// タグコンポーネントが登録されていない場合はスキップ
-		if (tagComponents[i].empty()) {
-			continue;
-		}
-
-		// チェックボックスがtrueならタグコンポーネントを追加、falseならタグコンポーネントを削除
-		bool visible = registry_->HasComponentById(i, entity);
-		if (ImGui::Checkbox(tagComponents[i].c_str(), &visible)) {
-			if (visible) {
-				registry_->AddComponentById(i, entity);
-			} else {
+		// コンポーネントの削除
+		if (ImGui::BeginPopupContextItem(componentInspectors[i].name.c_str())) {
+			if (ImGui::MenuItem("Remove Component")) {
 				registry_->RemoveComponentById(i, entity);
 			}
+			ImGui::EndPopup();
 		}
+	}
+#endif // USE_IMGUI
+}
+
+void InspectorWindow::DrawTagComponents([[maybe_unused]] Entity entity) {
+#ifdef USE_IMGUI
+	if (ImGui::Button("TagComponent")) {
+		ImGui::OpenPopup("TagComponentPopup");
+	}
+
+	if (ImGui::BeginPopup("TagComponentPopup")) {
+		const auto &tagComponents = componentInspectorRegistry_->GetTagComponents();
+		for (size_t i = 0; i < tagComponents.size(); i++) {
+			// タグコンポーネントが登録されていない場合はスキップ
+			if (tagComponents[i].empty()) {
+				continue;
+			}
+
+			// チェックボックスがtrueならタグコンポーネントを追加、falseならタグコンポーネントを削除
+			bool enabled = registry_->HasComponentById(i, entity);
+			if (ImGui::MenuItem(tagComponents[i].c_str(), nullptr, &enabled)) {
+				if (enabled) {
+					registry_->RemoveComponentById(i, entity);
+				} else {
+					registry_->AddComponentById(i, entity);
+				}
+			}
+		}
+		ImGui::EndPopup();
+	}
+#endif // USE_IMGUI
+}
+
+void InspectorWindow::AddComponents([[maybe_unused]] Entity entity) {
+#ifdef USE_IMGUI
+	if (ImGui::Button("Add Component")) {
+		ImGui::OpenPopup("AddComponentPopup");
+	}
+
+	if (ImGui::BeginPopup("AddComponentPopup")) {
+		const auto &componentInspectors = componentInspectorRegistry_->GetComponentInspectors();
+		for (size_t i = 0; i < componentInspectors.size(); ++i) {
+			// コンポーネント追加関数が登録されていない場合はスキップ
+			if (!componentInspectors[i].addFunc) {
+				continue;
+			}
+
+			// すでにコンポーネントを持っている場合はスキップ
+			if (registry_->HasComponentById(i, entity)) {
+				continue;
+			}
+
+			// コンポーネントの追加
+			if (ImGui::MenuItem(componentInspectors[i].name.c_str())) {
+				componentInspectors[i].addFunc(entity);
+			}
+		}
+		ImGui::EndPopup();
 	}
 #endif // USE_IMGUI
 }

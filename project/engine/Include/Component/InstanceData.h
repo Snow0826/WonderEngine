@@ -1,10 +1,11 @@
 #pragma once
-#include <cstdint>
+#include <Entity.h>
 
 /// @brief インスタンスデータ
 struct InstanceData final {
 	uint32_t transformIndex = 0;	// 変換データインデックス
 	uint32_t materialIndex = 0;		// マテリアルインデックス
+	uint32_t leafInfoIndex = 0;		// 葉情報インデックス
 };
 
 /// @brief インスタンスデータが変更されたフラグ
@@ -12,7 +13,7 @@ struct DirtyInstanceData final {};
 
 class Registry;
 template<typename T>
-class GPUDataPool;
+class GPUDataIndexPool;
 
 /// @brief インスタンスデータシステム
 class InstanceDataSystem final {
@@ -23,7 +24,7 @@ public:
 
 	/// @brief インスタンスデータの転送
 	/// @param pool インスタンスデータプール
-	void TransferInstanceData(GPUDataPool<InstanceData> &pool);
+	void TransferInstanceData(GPUDataIndexPool<InstanceData> &pool);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -38,7 +39,7 @@ public:
 
 	/// @brief インスタンスデータインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

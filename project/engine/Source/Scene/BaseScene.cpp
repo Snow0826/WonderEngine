@@ -1,7 +1,7 @@
 #include "BaseScene.h"
 #include "SceneManager.h"
 #include "Input.h"
-#include "ComponentDrawerRegistry.h"
+#include "ComponentInspectorRegistry.h"
 #include "HierarchyWindow.h"
 #include "InspectorWindow.h"
 #include "SceneViewWindow.h"
@@ -12,14 +12,17 @@
 #include "Renderer.h"
 #include "World.h"
 #include "Resource.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include "DebugRenderer.h"
 #include "Texture.h"
 #include "SkinCluster.h"
+#include "EntityName.h"
 #include "Primitive.h"
 #include "Material.h"
 #include "UVTransform.h"
+#include "LeafInfo.h"
 #include "InstanceData.h"
+#include "DrawMeshData.h"
 #include "Model.h"
 #include "Particle.h"
 #include "Sprite.h"
@@ -73,7 +76,9 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 
 	// メッシュの生成
 	ModelAsset *sphereModel = modelManager->FindModel("sphere.obj");
-	meshManager->CreateMesh(sphereModel->modelData.meshes.back().meshName, sphereModel->modelData.meshes.back().mesh);
+	if (sphereModel) {
+		meshManager->CreateMesh(sphereModel->modelData.meshes.back().meshName, sphereModel->modelData.meshes.back().mesh);
+	}
 
 	// レジストリの生成と初期化
 	registry_ = std::make_unique<Registry>();
@@ -103,12 +108,14 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	treeGenerator_ = std::make_unique<TreeGenerator>(primitiveGenerator_.get(), logStream);
 
 	// エンティティマネージャーの生成
-	entityManager_ = std::make_unique<EntityManager>(registry_.get(), gpuDataPools);
+	entityManager_ = std::make_unique<EntityManager>(registry_.get(), modelManager, meshManager, gpuDataPools);
 
 	// システムの生成
 	systems_.transformSystem = std::make_unique<TransformSystem>(registry_.get());
 	systems_.materialSystem = std::make_unique<MaterialSystem>(registry_.get());
+	systems_.leafInfoSystem = std::make_unique<LeafInfoSystem>(registry_.get());
 	systems_.instanceDataSystem = std::make_unique<InstanceDataSystem>(registry_.get());
+	systems_.drawMeshDataSystem = std::make_unique<DrawMeshDataSystem>(registry_.get(), modelManager, meshManager);
 	systems_.cameraSystem = std::make_unique<CameraSystem>(registry_.get());
 	systems_.physicalSystem = std::make_unique<PhysicalSystem>(registry_.get());
 	systems_.collisionSystem = std::make_unique<CollisionSystem>(registry_.get());
@@ -122,6 +129,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	systems_.skeletonRenderSystem = std::make_unique<SkeletonRenderSystem>(registry_.get(), modelManager, debugRenderer_.get());
 
 	// インスペクターの生成
+	inspectors_.entityNameInspector = std::make_unique<EntityNameInspector>(registry_.get());
 	inspectors_.blendModeInspector = std::make_unique<BlendModeInspector>(registry_.get());
 	inspectors_.modelInspector = std::make_unique<ModelInspector>(registry_.get(), modelManager, meshManager);
 	inspectors_.primitiveInspector = std::make_unique<PrimitiveInspector>(registry_.get(), primitiveGenerator_.get(), meshManager);
@@ -132,6 +140,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	inspectors_.transformInspector = std::make_unique<TransformInspector>(registry_.get());
 	inspectors_.uvTransformInspector = std::make_unique<UVTransformInspector>(registry_.get());
 	inspectors_.materialInspector = std::make_unique<MaterialInspector>(registry_.get());
+	inspectors_.leafInfoInspector = std::make_unique<LeafInfoInspector>(registry_.get());
 	inspectors_.instanceDataInspector = std::make_unique<InstanceDataInspector>(registry_.get());
 	inspectors_.cameraInspector = std::make_unique<CameraInspector>(registry_.get());
 	inspectors_.directionalLightInspector = std::make_unique<DirectionalLightInspector>(registry_.get());
@@ -139,7 +148,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	inspectors_.spotLightInspector = std::make_unique<SpotLightInspector>(registry_.get());
 	inspectors_.rigidBodyInspector = std::make_unique<RigidBodyInspector>(registry_.get());
 	inspectors_.softBodyInspector = std::make_unique<SoftBodyInspector>(registry_.get());
-	inspectors_.treeConfigInspector = std::make_unique<TreeConfigInspector>(registry_.get(), treeGenerator_.get(), textureManager, entityManager_.get());
+	inspectors_.treeConfigInspector = std::make_unique<TreeConfigInspector>(registry_.get(), treeGenerator_.get(), primitiveGenerator_.get(), textureManager, entityManager_.get());
 	inspectors_.footprintInspector = std::make_unique<FootprintInspector>(registry_.get());
 	inspectors_.aabbInspector = std::make_unique<AABBInspector>(registry_.get());
 	inspectors_.sphereInspector = std::make_unique<SphereInspector>(registry_.get());
@@ -148,48 +157,51 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	inspectors_.capsuleInspector = std::make_unique<CapsuleInspector>(registry_.get());
 
 	// インスペクターの登録
-	componentDrawerRegistry_ = std::make_unique<ComponentDrawerRegistry>(registry_.get());
-	componentDrawerRegistry_->RegisterComponentDrawer<BlendMode>([this](uint32_t entity) { inspectors_.blendModeInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Model>([this](uint32_t entity) { inspectors_.modelInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Primitive>([this](uint32_t entity) { inspectors_.primitiveInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Sprite>([this](uint32_t entity) { inspectors_.spriteInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<ParticleGroup>([this](uint32_t entity) { inspectors_.particleGroupInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<EmitterSphere>([this](uint32_t entity) { inspectors_.emitterSphereInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Field>([this](uint32_t entity) { inspectors_.fieldInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<EulerTransform>([this](uint32_t entity) { inspectors_.transformInspector->DrawEulerTransform(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<QuaternionTransform>([this](uint32_t entity) { inspectors_.transformInspector->DrawQuaternionTransform(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<UVTransform>([this](uint32_t entity) { inspectors_.uvTransformInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Material>([this](uint32_t entity) { inspectors_.materialInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<InstanceData>([this](uint32_t entity) { inspectors_.instanceDataInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Camera>([this](uint32_t entity) { inspectors_.cameraInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<DirectionalLight>([this](uint32_t entity) { inspectors_.directionalLightInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<PointLight>([this](uint32_t entity) { inspectors_.pointLightInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<SpotLight>([this](uint32_t entity) { inspectors_.spotLightInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<RigidBody>([this](uint32_t entity) { inspectors_.rigidBodyInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<SoftBodyDataForCPU>([this](uint32_t entity) { inspectors_.softBodyInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<TreeConfig>([this](uint32_t entity) { inspectors_.treeConfigInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Footprint>([this](uint32_t entity) { inspectors_.footprintInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Collision::AABB>([this](uint32_t entity) { inspectors_.aabbInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Collision::Sphere>([this](uint32_t entity) { inspectors_.sphereInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Collision::Plane>([this](uint32_t entity) { inspectors_.planeInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Collision::OBB>([this](uint32_t entity) { inspectors_.obbInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterComponentDrawer<Collision::Capsule>([this](uint32_t entity) { inspectors_.capsuleInspector->Draw(entity); });
-	componentDrawerRegistry_->RegisterTagComponent<MainCamera>("MainCamera");
-	componentDrawerRegistry_->RegisterTagComponent<RenderingCamera>("RenderingCamera");
-	componentDrawerRegistry_->RegisterTagComponent<UseCulling>("UseCulling");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyTransform>("DirtyTransform");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyTransformData>("DirtyTransformData");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyMaterial>("DirtyMaterial");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyInstanceData>("DirtyInstanceData");
-	componentDrawerRegistry_->RegisterTagComponent<DirtyIndirectCommandData>("DirtyIndirectCommandData");
-	componentDrawerRegistry_->RegisterTagComponent<NoCollision>("NoCollision");
-	componentDrawerRegistry_->RegisterTagComponent<AABBRenderer>("AABBRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<SphereRenderer>("SphereRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<PlaneRenderer>("PlaneRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<OBBRenderer>("OBBRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<CapsuleRenderer>("CapsuleRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<FrustumRenderer>("FrustumRenderer");
-	componentDrawerRegistry_->RegisterTagComponent<SkeletonRenderer>("SkeletonRenderer");
+	componentInspectorRegistry_ = std::make_unique<ComponentInspectorRegistry>(registry_.get());
+	componentInspectorRegistry_->RegisterComponent<EntityName>("EntityName", [this](Entity entity) { inspectors_.entityNameInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<BlendMode>("BlendMode", [this](Entity entity) { inspectors_.blendModeInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Model>("Model", [this](Entity entity) { inspectors_.modelInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Primitive>("Primitive", [this](Entity entity) { inspectors_.primitiveInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Sprite>("Sprite", [this](Entity entity) { inspectors_.spriteInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<ParticleGroup>("ParticleGroup", [this](Entity entity) { inspectors_.particleGroupInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<EmitterSphere>("EmitterSphere", [this](Entity entity) { inspectors_.emitterSphereInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Field>("Field", [this](Entity entity) { inspectors_.fieldInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<EulerTransform>("EulerTransform", [this](Entity entity) { inspectors_.transformInspector->DrawEulerTransform(entity); });
+	componentInspectorRegistry_->RegisterComponent<QuaternionTransform>("QuaternionTransform", [this](Entity entity) { inspectors_.transformInspector->DrawQuaternionTransform(entity); });
+	componentInspectorRegistry_->RegisterComponent<CommonTransform>("CommonTransform", [this](Entity entity) { inspectors_.transformInspector->DrawCommonTransform(entity); });
+	componentInspectorRegistry_->RegisterComponent<UVTransform>("UVTransform", [this](Entity entity) { inspectors_.uvTransformInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Material>("Material", [this](Entity entity) { inspectors_.materialInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<LeafInfo>("LeafInfo", [this](Entity entity) { inspectors_.leafInfoInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<InstanceData>("InstanceData", [this](Entity entity) { inspectors_.instanceDataInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Camera>("Camera", [this](Entity entity) { inspectors_.cameraInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<DirectionalLight>("DirectionalLight", [this](Entity entity) { inspectors_.directionalLightInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<PointLight>("PointLight", [this](Entity entity) { inspectors_.pointLightInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<SpotLight>("SpotLight", [this](Entity entity) { inspectors_.spotLightInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<RigidBody>("RigidBody", [this](Entity entity) { inspectors_.rigidBodyInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<SoftBodyDataForCPU>("SoftBodyDataForCPU", [this](Entity entity) { inspectors_.softBodyInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<TreeConfig>("TreeConfig", [this](Entity entity) { inspectors_.treeConfigInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Footprint>("Footprint", [this](Entity entity) { inspectors_.footprintInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Collision::AABB>("AABB", [this](Entity entity) { inspectors_.aabbInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Collision::Sphere>("Sphere", [this](Entity entity) { inspectors_.sphereInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Collision::Plane>("Plane", [this](Entity entity) { inspectors_.planeInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Collision::OBB>("OBB", [this](Entity entity) { inspectors_.obbInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<Collision::Capsule>("Capsule", [this](Entity entity) { inspectors_.capsuleInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterTagComponent<MainCamera>("MainCamera");
+	componentInspectorRegistry_->RegisterTagComponent<RenderingCamera>("RenderingCamera");
+	componentInspectorRegistry_->RegisterTagComponent<UseCulling>("UseCulling");
+	componentInspectorRegistry_->RegisterTagComponent<DirtyTransform>("DirtyTransform");
+	componentInspectorRegistry_->RegisterTagComponent<DirtyTransformData>("DirtyTransformData");
+	componentInspectorRegistry_->RegisterTagComponent<DirtyMaterial>("DirtyMaterial");
+	componentInspectorRegistry_->RegisterTagComponent<DirtyInstanceData>("DirtyInstanceData");
+	componentInspectorRegistry_->RegisterTagComponent<DirtyDrawMeshData>("DirtyDrawMeshData");
+	componentInspectorRegistry_->RegisterTagComponent<NoCollision>("NoCollision");
+	componentInspectorRegistry_->RegisterTagComponent<AABBRenderer>("AABBRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<SphereRenderer>("SphereRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<PlaneRenderer>("PlaneRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<OBBRenderer>("OBBRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<CapsuleRenderer>("CapsuleRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<FrustumRenderer>("FrustumRenderer");
+	componentInspectorRegistry_->RegisterTagComponent<SkeletonRenderer>("SkeletonRenderer");
 
 	// 選択テキストの生成
 	selection_ = std::make_unique<SelectionContext>();
@@ -198,7 +210,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	windows_.hierarchyWindow = std::make_unique<HierarchyWindow>(registry_.get(), selection_.get());
 
 	// インスペクタウィンドウの生成
-	windows_.inspectorWindow = std::make_unique<InspectorWindow>(registry_.get(), componentDrawerRegistry_.get(), selection_.get());
+	windows_.inspectorWindow = std::make_unique<InspectorWindow>(registry_.get(), componentInspectorRegistry_.get(), selection_.get());
 
 	// シーンビューウィンドウの生成
 	windows_.sceneViewWindow = std::make_unique<SceneViewWindow>(registry_.get(), device, world, selection_.get());
@@ -207,25 +219,29 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	windows_.gameViewWindow = std::make_unique<GameViewWindow>(registry_.get(), device, world);
 
 	// メインカメラの生成と初期化
-	SetCameraEntity(CameraType::kMainCamera, registry_->GenerateEntity());
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), Name{ .value = "MainCamera" });
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), Camera{});
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), QuaternionTransform{ .translate = { .y = 5.0f, .z = -10.0f }, .rotateMatrix = LookAt({ .y = 5.0f, .z = -10.0f },{},{ .y = 1.0f }) });
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), RenderingCamera{});
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), MainCamera{});
-	registry_->AddComponent(GetCameraEntity(CameraType::kMainCamera), FrustumRenderer{});
-	systems_.transformSystem->MarkDirty(GetCameraEntity(CameraType::kMainCamera));
+	Entity cameraEntity = registry_->GenerateEntity();
+	SetCameraEntity(CameraType::kMainCamera, cameraEntity);
+	registry_->AddComponent(cameraEntity, EntityName{ .value = "MainCamera" });
+	registry_->AddComponent(cameraEntity, Camera{});
+	registry_->AddComponent(cameraEntity, QuaternionTransform{ .translate = { .y = 5.0f, .z = -10.0f } });
+	registry_->AddComponent(cameraEntity, CommonTransform{ .rotateMatrix = LookAt({ .y = 5.0f, .z = -10.0f },{},{ .y = 1.0f }) });
+	registry_->AddComponent(cameraEntity, RenderingCamera{});
+	registry_->AddComponent(cameraEntity, MainCamera{});
+	registry_->AddComponent(cameraEntity, FrustumRenderer{});
+	systems_.transformSystem->MarkDirty(cameraEntity);
 
 	// デバッグカメラの生成と初期化
-	SetCameraEntity(CameraType::kDebugCamera, registry_->GenerateEntity());
-	registry_->AddComponent(GetCameraEntity(CameraType::kDebugCamera), Name{ .value = "DebugCamera" });
-	registry_->AddComponent(GetCameraEntity(CameraType::kDebugCamera), Camera{});
-	registry_->AddComponent(GetCameraEntity(CameraType::kDebugCamera), QuaternionTransform{ .translate = { .y = 5.0f, .z = -10.0f }, .rotateMatrix = LookAt({ .y = 5.0f, .z = -10.0f },{},{ .y = 1.0f }) });
-	systems_.transformSystem->MarkDirty(GetCameraEntity(CameraType::kDebugCamera));
+	cameraEntity = registry_->GenerateEntity();
+	SetCameraEntity(CameraType::kDebugCamera, cameraEntity);
+	registry_->AddComponent(cameraEntity, EntityName{ .value = "DebugCamera" });
+	registry_->AddComponent(cameraEntity, Camera{});
+	registry_->AddComponent(cameraEntity, QuaternionTransform{ .translate = { .y = 5.0f, .z = -10.0f } });
+	registry_->AddComponent(cameraEntity, CommonTransform{ .rotateMatrix = LookAt({ .y = 5.0f, .z = -10.0f },{},{ .y = 1.0f }) });
+	systems_.transformSystem->MarkDirty(cameraEntity);
 
 	// 平行光源の生成と初期化
 	directionalLightEntity_ = registry_->GenerateEntity();
-	registry_->AddComponent(directionalLightEntity_, Name{ .value = "DirectionalLight" });
+	registry_->AddComponent(directionalLightEntity_, EntityName{ .value = "DirectionalLight" });
 	registry_->AddComponent(directionalLightEntity_, DirectionalLight{});
 
 	// ビットマップフォントの初期化
@@ -242,11 +258,20 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	debugCamera_ = std::make_unique<DebugCamera>(registry_.get(), input);
 	debugCamera_->Initialize(GetCameraEntity(CameraType::kDebugCamera));
 
-	// 派生クラスの初期化処理の呼び出し
-	OnInitialize();
-
 	// ワールドの初期化
 	world->Initialize();
+
+	// GPUデータプールのクリア
+	gpuDataPools->transformDataPool->Clear();
+	gpuDataPools->materialPool->Clear();
+	gpuDataPools->leafInfoPool->Clear();
+	gpuDataPools->instanceDataPool->Clear();
+	gpuDataPools->drawMeshDataPool->Clear();
+	gpuDataPools->meshInfoForAABBPool->Clear();
+	gpuDataPools->vertexDataForAABBPool->Clear();
+
+	// 派生クラスの初期化処理の呼び出し
+	OnInitialize();
 
 	// パーティクルの初期化
 	renderer->InitializeParticle();
@@ -369,7 +394,9 @@ void BaseScene::Update(float deltaTime) {
 	// GPUデータの転送
 	systems_.transformSystem->TransferTransformData(*gpuDataPools->transformDataPool);
 	systems_.materialSystem->TransferMaterial(*gpuDataPools->materialPool);
+	systems_.leafInfoSystem->TransferLeafInfo(*gpuDataPools->leafInfoPool);
 	systems_.instanceDataSystem->TransferInstanceData(*gpuDataPools->instanceDataPool);
+	systems_.drawMeshDataSystem->TransferDrawMeshData(*gpuDataPools);
 
 	// ワールドの更新
 	world->Update(deltaTime);
@@ -384,5 +411,5 @@ void BaseScene::EndFrame() {
 	registry_->ClearComponent<DirtyTransformData>();
 	registry_->ClearComponent<DirtyMaterial>();
 	registry_->ClearComponent<DirtyInstanceData>();
-	registry_->ClearComponent<DirtyIndirectCommandData>();
+	registry_->ClearComponent<DirtyDrawMeshData>();
 }

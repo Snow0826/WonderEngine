@@ -39,6 +39,26 @@ struct Material
     float environmentCoefficient;
 };
 
+struct LeafInfo
+{
+    float uvScaleX;
+    float2 tipA;
+    float2 tipB;
+    float2 upperControlA;
+    float2 upperControlB;
+    float2 lowerControlA;
+    float2 lowerControlB;
+    float2 veinA;
+    float2 veinB;
+    float2 veinControlA;
+    float2 veinControlB;
+    float minVeinWidth;
+    float maxVeinWidth;
+    float3 leafColorA;
+    float3 leafColorB;
+    float3 veinColor;
+};
+
 struct PointLight
 {
     float4 color;
@@ -61,10 +81,11 @@ struct SpotLight
 };
 
 StructuredBuffer<Material> gMaterial : register(t0);
-StructuredBuffer<PointLight> gPointLight : register(t1);
-StructuredBuffer<SpotLight> gSpotLight : register(t2);
-TextureCube<float4> gEnvironmentMap : register(t3);
-Texture2D<float4> gTextures[] : register(t4);
+StructuredBuffer<LeafInfo> gLeaf : register(t1);
+StructuredBuffer<PointLight> gPointLight : register(t2);
+StructuredBuffer<SpotLight> gSpotLight : register(t3);
+TextureCube<float4> gEnvironmentMap : register(t4);
+Texture2D<float4> gTextures[] : register(t5);
 SamplerState gSampler : register(s0);
 SamplerState gSamplerMip0 : register(s1);
 

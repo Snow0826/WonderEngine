@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "DrawMeshData.h"
 #include "EntityComponentSystem.h"
 #include "World.h"
 #include "VertexBuffer.h"
@@ -32,7 +33,7 @@ void ModelManager::LoadModel(std::string_view fileName) {
 
 	// モデルデータの読み込み
 	modelAsset->modelData = LoadModelData(std::string(fileName));
-	
+
 	// モデル名の設定
 	timer.End();
 	Logger::Log(*logStream_, "Loaded model: " + std::string(fileName) + " in " + std::to_string(timer.GetMs()) + " ms\n");
@@ -40,7 +41,7 @@ void ModelManager::LoadModel(std::string_view fileName) {
 	modelNames_.emplace_back(std::string(fileName));
 }
 
-ModelAsset* ModelManager::FindModel(std::string_view fileName) const {
+ModelAsset *ModelManager::FindModel(std::string_view fileName) const {
 	auto it = modelAssets_.find(std::string(fileName));
 	if (it == modelAssets_.end()) {
 		return nullptr;
@@ -269,7 +270,7 @@ int32_t ModelManager::CreateJoint(const Node &node, const std::optional<int32_t>
 	return joint.index;
 }
 
-void ModelInspector::Draw([[maybe_unused]] uint32_t entity) {
+void ModelInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Model")) {
 		if (auto model = registry_->GetComponent<Model>(entity)) {
@@ -278,18 +279,20 @@ void ModelInspector::Draw([[maybe_unused]] uint32_t entity) {
 				registry_->AddComponent(entity, DirtyTransformData{});
 				registry_->AddComponent(entity, DirtyMaterial{});
 				registry_->AddComponent(entity, DirtyInstanceData{});
-				registry_->AddComponent(entity, DirtyIndirectCommandData{});
+				registry_->AddComponent(entity, DirtyDrawMeshData{});
 			}
 
 			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-			for (size_t i = 0; i < modelAsset->modelData.meshes.size(); i++) {
-				if (ImGui::TreeNode(("Mesh" + std::to_string(i)).c_str())) {
-					size_t vertexCount = meshManager_->GetVertexCount(modelAsset->modelData.meshes[i].meshName);
-					uint32_t indexCount = meshManager_->GetIndexCount(modelAsset->modelData.meshes[i].meshName);
-					ImGui::Text("vertices: %zu", vertexCount);
-					ImGui::Text("indices: %zu", indexCount);
-					ImGui::Text("triangles: %zu", indexCount / 3);
-					ImGui::TreePop();
+			if (modelAsset) {
+				for (size_t i = 0; i < modelAsset->modelData.meshes.size(); i++) {
+					if (ImGui::TreeNode(("Mesh" + std::to_string(i)).c_str())) {
+						size_t vertexCount = meshManager_->GetVertexCount(modelAsset->modelData.meshes[i].meshName);
+						uint32_t indexCount = meshManager_->GetIndexCount(modelAsset->modelData.meshes[i].meshName);
+						ImGui::Text("vertices: %zu", vertexCount);
+						ImGui::Text("indices: %zu", indexCount);
+						ImGui::Text("triangles: %zu", indexCount / 3);
+						ImGui::TreePop();
+					}
 				}
 			}
 		}

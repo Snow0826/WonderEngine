@@ -6,11 +6,10 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void UVTransformInspector::Draw([[maybe_unused]] uint32_t entity) {
+void UVTransformInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("UVTransform")) {
-		UVTransform *uvTransform = registry_->GetComponent<UVTransform>(entity);
-		if (uvTransform) {
+		if (auto uvTransform = registry_->GetComponent<UVTransform>(entity)) {
 			if (ImGui::DragFloat3("scale", &uvTransform->scale.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				registry_->AddComponent(entity, DirtyMaterial{});
 			}

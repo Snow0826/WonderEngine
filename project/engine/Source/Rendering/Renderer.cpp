@@ -11,7 +11,7 @@
 #include "DissolveEffect.h"
 #include "NoiseEffect.h"
 #include "World.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include "Device.h"
 #include "Resource.h"
 #include "PipelineState.h"
@@ -612,12 +612,14 @@ void Renderer::InitializeParticle() {
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetFreeListIndexHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, world_->GetFreeListHandle());
 
-	registry_->ForEach<ParticleGroup>([&](uint32_t entity, ParticleGroup *particleGroup) {
-		// リソースバインディング
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, particleGroup->uavHandle);
+	registry_->ForEach<ParticleGroup>([&](Entity entity, ParticleGroup *particleGroup) {
+		if (!particleGroup->meshName.empty()) {
+			// リソースバインディング
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, particleGroup->uavHandle);
 
-		// 実行
-		commandList_->Dispatch(1, 1, 1);
+			// 実行
+			commandList_->Dispatch(1, 1, 1);
+		}
 		}, exclude<Disabled>());
 }
 
@@ -748,15 +750,19 @@ void Renderer::EmitParticle() {
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(3, world_->GetFreeListIndexHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, world_->GetFreeListHandle());
 
-	registry_->ForEach<ParticleGroup>([&](uint32_t entity, ParticleGroup *particleGroup) {
-		// リソースバインディング
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, particleGroup->uavHandle);
+	registry_->ForEach<ParticleGroup>([&](Entity entity, ParticleGroup *particleGroup) {
+		if (!particleGroup->meshName.empty()) {
+			// リソースバインディング
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, particleGroup->uavHandle);
 
-		// 実行
-		commandList_->Dispatch(1, 1, 1);
+			// 実行
+			commandList_->Dispatch(1, 1, 1);
 
-		// UAVバリアの設定
-		particleManager_->GetParticleResource(particleGroup->resourceHandle)->UAVBarrier();
+			// UAVバリアの設定
+			if (Resource *particleResource = particleManager_->GetParticleResource(particleGroup->resourceHandle)) {
+				particleResource->UAVBarrier();
+			}
+		}
 		}, exclude<Disabled>());
 }
 
@@ -770,12 +776,14 @@ void Renderer::UpdateParticle() {
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, world_->GetFreeListIndexHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(3, world_->GetFreeListHandle());
 
-	registry_->ForEach<ParticleGroup>([&](uint32_t entity, ParticleGroup *particleGroup) {
-		// リソースバインディング
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, particleGroup->uavHandle);
+	registry_->ForEach<ParticleGroup>([&](Entity entity, ParticleGroup *particleGroup) {
+		if (!particleGroup->meshName.empty()) {
+			// リソースバインディング
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, particleGroup->uavHandle);
 
-		// 実行
-		commandList_->Dispatch(1, 1, 1);
+			// 実行
+			commandList_->Dispatch(1, 1, 1);
+		}
 		}, exclude<Disabled>());
 }
 
@@ -784,38 +792,38 @@ void Renderer::Skinning() {
 	commandList_->SetComputeRootSignature(skinningRootSignature_);
 	commandList_->SetPipelineState(skinningPipelineState_.Get());
 
-	registry_->ForEach<Model, SkinMesh>([&](uint32_t entity, Model *model, SkinMesh *skinMesh) {
+	registry_->ForEach<Model, SkinMesh>([&](Entity entity, Model *model, SkinMesh *skinMesh) {
 		// リソースバインディング
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		size_t vertexCount = meshManager_->GetVertexCount(modelAsset->modelData.meshes.back().meshName);
-		commandList_->SetComputeRoot32BitConstants(0, 1, &vertexCount, 0);
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, skinClusterManager_->GetPaletteSRVHandle(modelAsset->skinClusterHandle));
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, skinClusterManager_->GetVertexSRVHandle(modelAsset->skinClusterHandle));
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(3, skinClusterManager_->GetInfluenceSRVHandle(modelAsset->skinClusterHandle));
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, skinClusterManager_->GetVertexUAVHandle(modelAsset->skinClusterHandle));
+		if (modelAsset) {
+			size_t vertexCount = meshManager_->GetVertexCount(modelAsset->modelData.meshes.back().meshName);
+			commandList_->SetComputeRoot32BitConstants(0, 1, &vertexCount, 0);
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, skinClusterManager_->GetPaletteSRVHandle(modelAsset->skinClusterHandle));
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, skinClusterManager_->GetVertexSRVHandle(modelAsset->skinClusterHandle));
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(3, skinClusterManager_->GetInfluenceSRVHandle(modelAsset->skinClusterHandle));
+			gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, skinClusterManager_->GetVertexUAVHandle(modelAsset->skinClusterHandle));
 
-		// 実行
-		commandList_->Dispatch((static_cast<uint32_t>(vertexCount) + 1023) / 1024, 1, 1);
+			// 実行
+			commandList_->Dispatch((static_cast<uint32_t>(vertexCount) + 1023) / 1024, 1, 1);
+		}
 		}, exclude<Disabled>());
 }
 
 void Renderer::CreateAABB() {
-	if (registry_->GetComponentCount<DirtyIndirectCommandData>() < 1) {
+	if (!gpuDataPools_ || world_->GetMeshCounter() == 0) {
 		return;
 	}
 
-	uint32_t meshCount = world_->GetMeshCounter();
-	if (meshCount < 1) {
-		return;
-	}
+	// メッシュ情報プールには解放による空きスロットがある
+	const uint32_t meshCount = world_->GetMaxMeshes();
 
 	// RootSignatureとPipelineStateの設定
 	commandList_->SetComputeRootSignature(createAABBRootSignature_);
 	commandList_->SetPipelineState(createAABBPipelineState_.Get());
 
 	// リソースバインディング
-	gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, world_->GetStructuredBufferHandle(StructuredBufferType::kMeshInfoForAABB));
-	gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetStructuredBufferHandle(StructuredBufferType::kVertexDataForAABB));
+	gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, gpuDataPools_->meshInfoForAABBPool->GetSrvHandle());
+	gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, gpuDataPools_->vertexDataForAABBPool->GetSrvHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, world_->GetAABBUAVHandle());
 
 	// 実行
@@ -953,7 +961,7 @@ void Renderer::MeshCulling() {
 	world_->GetConstantBuffer(ConstantBufferType::kCameraPosition)->BindToCompute(3, 0);
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, world_->GetStructuredBufferHandle(StructuredBufferType::kCullingObjectData));
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(5, world_->GetAABBSRVHandle());
-	gpuCbvSrvUavDescriptorHeap_->BindToCompute(6, world_->GetStructuredBufferHandle(StructuredBufferType::kIndirectCommandMeshData));
+	gpuCbvSrvUavDescriptorHeap_->BindToCompute(6, gpuDataPools_->drawMeshDataPool->GetSrvHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(7, world_->GetHiZTextureSRVHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(8, world_->GetObjectStateUAVHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(9, world_->GetIndirectCommandStateUAVHandle());
@@ -1055,11 +1063,13 @@ void Renderer::Footprint() {
 	footprintManager_->RemoveOnceFootprint();
 
 	uint32_t footprintMapCounter = 0;
-	registry_->ForEach<FootprintMap>([&](uint32_t entity, FootprintMap *footprintMap) {
+	registry_->ForEach<FootprintMap>([&](Entity entity, FootprintMap *footprintMap) {
 		std::string textureFilePath;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-			textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+			if (modelAsset) {
+				textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+			}
 		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
 			textureFilePath = primitive->textureFilePath;
 		}
@@ -1104,11 +1114,13 @@ void Renderer::LoadResultMap() {
 	commandList_->SetComputeRootSignature(footprintMapRootSignature_);
 	commandList_->SetPipelineState(footprintMapPipelineState_.Get());
 
-	registry_->ForEach<FootprintMap>([&](uint32_t entity, FootprintMap *footprintMap) {
+	registry_->ForEach<FootprintMap>([&](Entity entity, FootprintMap *footprintMap) {
 		std::string textureFilePath;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-			textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+			if (modelAsset) {
+				textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+			}
 		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
 			textureFilePath = primitive->textureFilePath;
 		}
@@ -1139,7 +1151,7 @@ void Renderer::RenderSceneView() {
 	world_->GetSceneRenderTexture()->TransitionBarrier(D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 	bool isDebugCamera = false;
-	registry_->ForEach<Camera, RenderingCamera>([&](uint32_t entity, Camera *camera, RenderingCamera *renderingCamera) {
+	registry_->ForEach<Camera, RenderingCamera>([&](Entity entity, Camera *camera, RenderingCamera *renderingCamera) {
 		isDebugCamera = true;
 		}, exclude<Disabled, MainCamera>());
 
@@ -1275,12 +1287,13 @@ void Renderer::DrawMesh(uint32_t cameraBufferLocationIndex) {
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(6, gpuDataPools_->instanceDataPool->GetSrvHandle());
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(7, gpuDataPools_->transformDataPool->GetSrvHandle());
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(8, gpuDataPools_->materialPool->GetSrvHandle());
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(9, world_->GetStructuredBufferHandle(StructuredBufferType::kPointLight));
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(10, world_->GetStructuredBufferHandle(StructuredBufferType::kSpotLight));
-		registry_->ForEach<Skybox>([&](uint32_t entity, Skybox *skybox) {
-			gpuCbvSrvUavDescriptorHeap_->BindToGraphics(11, skybox->textureHandle);
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(9, gpuDataPools_->leafInfoPool->GetSrvHandle());
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(10, world_->GetStructuredBufferHandle(StructuredBufferType::kPointLight));
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(11, world_->GetStructuredBufferHandle(StructuredBufferType::kSpotLight));
+		registry_->ForEach<Skybox>([&](Entity entity, Skybox *skybox) {
+			gpuCbvSrvUavDescriptorHeap_->BindToGraphics(12, skybox->textureHandle);
 			}, exclude<Disabled>());
-		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(12, 0);
+		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(13, 0);
 
 		// ブレンドモードごとに描画
 		for (uint32_t j = 0; j < static_cast<uint32_t>(BlendMode::kCountOfBlendMode); j++) {
@@ -1326,7 +1339,7 @@ void Renderer::DrawParticle(uint32_t cameraBufferLocationIndex) {
 			commandList_->SetPipelineState(meshParticlePipelineState_[i][j].Get());
 
 			// MeshParticleの描画
-			registry_->ForEach<MeshType, BlendMode, ParticleGroup>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, ParticleGroup *particleGroup) {
+			registry_->ForEach<MeshType, BlendMode, ParticleGroup>([&](Entity entity, MeshType *meshType, BlendMode *blendMode, ParticleGroup *particleGroup) {
 				if (*meshType == static_cast<MeshType>(i) && *blendMode == static_cast<BlendMode>(j)) {
 					commandList_->SetGraphicsRoot32BitConstant(1, particleGroup->textureHandle, 0);
 					gpuCbvSrvUavDescriptorHeap_->BindToGraphics(2, particleGroup->srvHandle);
@@ -1349,7 +1362,7 @@ void Renderer::DrawSprite() {
 		commandList_->SetPipelineState(spritePipelineState_[i].Get());
 
 		// スプライトの描画
-		registry_->ForEach<BlendMode, Sprite>([&](uint32_t entity, BlendMode *blendMode, Sprite *sprite) {
+		registry_->ForEach<BlendMode, Sprite>([&](Entity entity, BlendMode *blendMode, Sprite *sprite) {
 			if (*blendMode == static_cast<BlendMode>(i)) {
 				meshManager_->Draw(sprite->meshName, 1);
 			}
@@ -1371,7 +1384,7 @@ void Renderer::DrawSkybox(uint32_t cameraBufferLocationIndex) {
 	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(1, cameraBufferLocationIndex);
 
 	// スカイボックスの描画
-	registry_->ForEach<Skybox>([&](uint32_t entity, Skybox *skybox) {
+	registry_->ForEach<Skybox>([&](Entity entity, Skybox *skybox) {
 		world_->GetConstantBuffer(ConstantBufferType::kSkybox)->BindToGraphics(0, 0);
 		gpuCbvSrvUavDescriptorHeap_->BindToGraphics(2, skybox->textureHandle);
 		meshManager_->Draw(skybox->meshName, 1);
@@ -1387,10 +1400,12 @@ void Renderer::DrawSoftBody(uint32_t cameraBufferLocationIndex) {
 
 	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToGraphics(0, cameraBufferLocationIndex);
 
-	registry_->ForEach<Model, SoftBodyDataForCPU>([&](uint32_t entity, Model *model, SoftBodyDataForCPU *softBodyData) {
+	registry_->ForEach<Model, SoftBodyDataForCPU>([&](Entity entity, Model *model, SoftBodyDataForCPU *softBodyData) {
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		world_->GetConstantBuffer(ConstantBufferType::kSoftBodyData)->BindToGraphics(1, 0);
-		meshManager_->Draw(modelAsset->modelData.meshes.back().meshName, 1);
+		if (modelAsset) {
+			world_->GetConstantBuffer(ConstantBufferType::kSoftBodyData)->BindToGraphics(1, 0);
+			meshManager_->Draw(modelAsset->modelData.meshes.back().meshName, 1);
+		}
 		}, exclude<Disabled>());
 }
 

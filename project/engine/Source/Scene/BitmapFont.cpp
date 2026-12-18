@@ -12,7 +12,7 @@ void BitmapFont::Initialize() {
 		sprite.spriteData.position = { static_cast<float>(i * 64), 0.0f };
 
 		// エンティティの生成
-		uint32_t entity = registry_->GenerateEntity();
+		Entity entity = registry_->GenerateEntity();
 		registry_->AddComponent(entity, BlendMode::kBlendModeNormal);
 		registry_->AddComponent(entity, sprite);
 		registry_->AddComponent(entity, EulerTransform{});
@@ -28,15 +28,14 @@ void BitmapFont::ToSprite(uint32_t value) {
 		uint32_t index = temp / div;
 		temp %= div;
 		div /= 10;
-		Sprite *sprite = registry_->GetComponent<Sprite>(digitEntities_[i]);
-		if (sprite) {
+		if (auto sprite = registry_->GetComponent<Sprite>(digitEntities_[i])) {
 			sprite->textureHandle = textureHandles_[index];
 		}
 	}
 }
 
 void BitmapFont::Clear() {
-	for (size_t i = 0; i < kDigitCount; i++) {
-		registry_->RemoveAllComponents(digitEntities_[i]);
+	for (Entity digitEntity : digitEntities_) {
+		registry_->DestroyEntity(digitEntity);
 	}
 }

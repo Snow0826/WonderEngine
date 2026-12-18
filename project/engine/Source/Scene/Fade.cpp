@@ -20,11 +20,11 @@ void Fade::Add(const std::string &textureFileName, const Vector4 &color) {
 }
 
 void Fade::Remove() {
-	registry_->RemoveAllComponents(entity_);
+	registry_->DestroyEntity(entity_);
 }
 
 void Fade::Update(float deltaTime) {
-	Material *material = registry_->GetComponent<Material>(entity_);
+	auto material = registry_->GetComponent<Material>(entity_);
 	if (!material) {
 		return;
 	}

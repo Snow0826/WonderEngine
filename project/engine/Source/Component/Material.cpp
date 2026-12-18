@@ -1,15 +1,15 @@
 #include "Material.h"
 #include "EntityComponentSystem.h"
 #include "UVTransform.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include <string>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void MaterialSystem::TransferMaterial(GPUDataPool<Material> &pool) {
-	registry_->ForEach<Material, Index<Material>, DirtyMaterial>([&](uint32_t entity, Material *material, Index<Material> *index, DirtyMaterial *dirtyMaterial) {
+void MaterialSystem::TransferMaterial(GPUDataIndexPool<Material> &pool) {
+	registry_->ForEach<Material, Index<Material>, DirtyMaterial>([&](Entity entity, Material *material, Index<Material> *index, DirtyMaterial *dirtyMaterial) {
 		if (auto uvTransform = registry_->GetComponent<UVTransform>(entity)) {
 			material->uvTransformMatrix = MakeAffineMatrix(uvTransform->scale, uvTransform->rotate, uvTransform->translate);
 		}
@@ -17,11 +17,10 @@ void MaterialSystem::TransferMaterial(GPUDataPool<Material> &pool) {
 		}, exclude<Disabled>());
 }
 
-void MaterialInspector::Draw([[maybe_unused]] uint32_t entity) {
+void MaterialInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Material")) {
-		Material *material = registry_->GetComponent<Material>(entity);
-		if (material) {
+		if (auto material = registry_->GetComponent<Material>(entity)) {
 			if (ImGui::ColorEdit4("color", &material->color.x)) {
 				registry_->AddComponent(entity, DirtyMaterial{});
 			}

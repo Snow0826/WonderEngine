@@ -4,17 +4,19 @@
 
 void AnimationSystem::Update(float deltaTime) {
 	// アニメーション時間の更新
-	registry_->ForEach<AnimationPlayer, Model>([&](uint32_t entity, AnimationPlayer *player, Model *model) {
+	registry_->ForEach<AnimationPlayer, Model>([&](Entity entity, AnimationPlayer *player, Model *model) {
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
-		player->currentTime += deltaTime * player->speed;
-		if (player->isLoop) {
-			player->currentTime = std::fmodf(player->currentTime, animationClip.duration);
-		} else {
-			player->currentTime = std::min(player->currentTime, animationClip.duration);
+		if (modelAsset) {
+			const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
+			player->currentTime += deltaTime * player->speed;
+			if (player->isLoop) {
+				player->currentTime = std::fmodf(player->currentTime, animationClip.duration);
+			} else {
+				player->currentTime = std::min(player->currentTime, animationClip.duration);
+			}
 		}
-	});
-	
+		});
+
 	// アニメーションをルートノードに適用
 	ApplyAnimationToRootNode();
 
@@ -23,88 +25,92 @@ void AnimationSystem::Update(float deltaTime) {
 }
 
 void AnimationSystem::ApplyAnimationToRootNode() {
-	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model>([&](uint32_t entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model) {
+	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model>([&](Entity entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model) {
 		// ノードアニメーションの適用
 		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
-		if (auto it = animationClip.nodeAnimations.find(modelAsset->modelData.rootNode.name); it != animationClip.nodeAnimations.end()) {
-			const NodeAnimation &rootNodeAnimation = (*it).second;
-			switch (*mode) {
-				case AnimationInterpolationMode::Linear:
-					if (!rootNodeAnimation.translate.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.translate = SampleLinearVector3(rootNodeAnimation.translate.keyframes, player->currentTime);
-					}
-					if (!rootNodeAnimation.rotate.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.rotate = SampleLinearQuaternion(rootNodeAnimation.rotate.keyframes, player->currentTime);
-					}
-					if (!rootNodeAnimation.scale.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.scale = SampleLinearVector3(rootNodeAnimation.scale.keyframes, player->currentTime);
-					}
-					break;
-				case AnimationInterpolationMode::Step:
-					if (!rootNodeAnimation.translate.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.translate = SampleStepVector3(rootNodeAnimation.translate.keyframes, player->currentTime);
-					}
-					if (!rootNodeAnimation.rotate.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.rotate = SampleStepQuaternion(rootNodeAnimation.rotate.keyframes, player->currentTime);
-					}
-					if (!rootNodeAnimation.scale.keyframes.empty()) {
-						modelAsset->modelData.rootNode.transform.scale = SampleStepVector3(rootNodeAnimation.scale.keyframes, player->currentTime);
-					}
-					break;
-				default:
-					break;
-			}
-		}
-
-		// ルートノードの変換が変更されたことを通知
-		registry_->AddComponent(entity, DirtyTransformData{});
-		}, exclude<SkinMesh, Disabled>());
-}
-
-void AnimationSystem::ApplyAnimationToSkeleton() {
-	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model, SkinMesh>([&](uint32_t entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model, SkinMesh *skinMesh) {
-		// ノードアニメーションの適用
-		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-		const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
-		for (Joint &joint : modelAsset->modelData.skeleton.joints) {
-			if (auto it = animationClip.nodeAnimations.find(joint.name); it != animationClip.nodeAnimations.end()) {
-				const NodeAnimation &nodeAnimation = (*it).second;
+		if (modelAsset) {
+			const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
+			if (auto it = animationClip.nodeAnimations.find(modelAsset->modelData.rootNode.name); it != animationClip.nodeAnimations.end()) {
+				const NodeAnimation &rootNodeAnimation = (*it).second;
 				switch (*mode) {
 					case AnimationInterpolationMode::Linear:
-						if (!nodeAnimation.translate.keyframes.empty()) {
-							joint.transform.translate = SampleLinearVector3(nodeAnimation.translate.keyframes, player->currentTime);
+						if (!rootNodeAnimation.translate.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.translate = SampleLinearVector3(rootNodeAnimation.translate.keyframes, player->currentTime);
 						}
-						if (!nodeAnimation.rotate.keyframes.empty()) {
-							joint.transform.rotate = SampleLinearQuaternion(nodeAnimation.rotate.keyframes, player->currentTime);
+						if (!rootNodeAnimation.rotate.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.rotate = SampleLinearQuaternion(rootNodeAnimation.rotate.keyframes, player->currentTime);
 						}
-						if (!nodeAnimation.scale.keyframes.empty()) {
-							joint.transform.scale = SampleLinearVector3(nodeAnimation.scale.keyframes, player->currentTime);
+						if (!rootNodeAnimation.scale.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.scale = SampleLinearVector3(rootNodeAnimation.scale.keyframes, player->currentTime);
 						}
 						break;
 					case AnimationInterpolationMode::Step:
-						if (!nodeAnimation.translate.keyframes.empty()) {
-							joint.transform.translate = SampleStepVector3(nodeAnimation.translate.keyframes, player->currentTime);
+						if (!rootNodeAnimation.translate.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.translate = SampleStepVector3(rootNodeAnimation.translate.keyframes, player->currentTime);
 						}
-						if (!nodeAnimation.rotate.keyframes.empty()) {
-							joint.transform.rotate = SampleStepQuaternion(nodeAnimation.rotate.keyframes, player->currentTime);
+						if (!rootNodeAnimation.rotate.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.rotate = SampleStepQuaternion(rootNodeAnimation.rotate.keyframes, player->currentTime);
 						}
-						if (!nodeAnimation.scale.keyframes.empty()) {
-							joint.transform.scale = SampleStepVector3(nodeAnimation.scale.keyframes, player->currentTime);
+						if (!rootNodeAnimation.scale.keyframes.empty()) {
+							modelAsset->modelData.rootNode.transform.scale = SampleStepVector3(rootNodeAnimation.scale.keyframes, player->currentTime);
 						}
 						break;
 					default:
 						break;
 				}
-				continue;
 			}
+
+			// ルートノードの変換が変更されたことを通知
+			registry_->AddComponent(entity, DirtyTransformData{});
 		}
+		}, exclude<SkinMesh, Disabled>());
+}
 
-		// スケルトンの更新
-		ModelManager::UpdateSkeleton(modelAsset->modelData.skeleton);
+void AnimationSystem::ApplyAnimationToSkeleton() {
+	registry_->ForEach<AnimationInterpolationMode, AnimationPlayer, Model, SkinMesh>([&](Entity entity, AnimationInterpolationMode *mode, AnimationPlayer *player, Model *model, SkinMesh *skinMesh) {
+		// ノードアニメーションの適用
+		ModelAsset *modelAsset = modelManager_->FindModel(model->name);
+		if (modelAsset) {
+			const AnimationClip &animationClip = modelAsset->modelData.animations[player->animationIndex];
+			for (Joint &joint : modelAsset->modelData.skeleton.joints) {
+				if (auto it = animationClip.nodeAnimations.find(joint.name); it != animationClip.nodeAnimations.end()) {
+					const NodeAnimation &nodeAnimation = (*it).second;
+					switch (*mode) {
+						case AnimationInterpolationMode::Linear:
+							if (!nodeAnimation.translate.keyframes.empty()) {
+								joint.transform.translate = SampleLinearVector3(nodeAnimation.translate.keyframes, player->currentTime);
+							}
+							if (!nodeAnimation.rotate.keyframes.empty()) {
+								joint.transform.rotate = SampleLinearQuaternion(nodeAnimation.rotate.keyframes, player->currentTime);
+							}
+							if (!nodeAnimation.scale.keyframes.empty()) {
+								joint.transform.scale = SampleLinearVector3(nodeAnimation.scale.keyframes, player->currentTime);
+							}
+							break;
+						case AnimationInterpolationMode::Step:
+							if (!nodeAnimation.translate.keyframes.empty()) {
+								joint.transform.translate = SampleStepVector3(nodeAnimation.translate.keyframes, player->currentTime);
+							}
+							if (!nodeAnimation.rotate.keyframes.empty()) {
+								joint.transform.rotate = SampleStepQuaternion(nodeAnimation.rotate.keyframes, player->currentTime);
+							}
+							if (!nodeAnimation.scale.keyframes.empty()) {
+								joint.transform.scale = SampleStepVector3(nodeAnimation.scale.keyframes, player->currentTime);
+							}
+							break;
+						default:
+							break;
+					}
+					continue;
+				}
+			}
 
-		// スケルトンの変換が変更されたことを通知
-		registry_->AddComponent(entity, DirtyTransformData{});
+			// スケルトンの更新
+			ModelManager::UpdateSkeleton(modelAsset->modelData.skeleton);
+
+			// スケルトンの変換が変更されたことを通知
+			registry_->AddComponent(entity, DirtyTransformData{});
+		}
 		}, exclude<Disabled>());
 }
 

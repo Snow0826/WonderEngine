@@ -5,7 +5,7 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void SoftBodyInspector::Draw([[maybe_unused]] uint32_t entity) {
+void SoftBodyInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (auto softBody = registry_->GetComponent<SoftBodyDataForCPU>(entity)) {
 		if (ImGui::TreeNode("SoftBody")) {

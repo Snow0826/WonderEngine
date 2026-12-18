@@ -2,6 +2,8 @@
 #include "EntityManager.h"
 #include "EntityComponentSystem.h"
 #include "Primitive.h"
+#include "Material.h"
+#include "LeafInfo.h"
 #include "Texture.h"
 #include "TreeSpeciesDatabase.h"
 #include "Interpolation.h"
@@ -42,7 +44,7 @@ Primitive TreeGenerator::Generate(const TreeConfig &tree) {
 	Logger::Log(*logStream_, "Number of branches: " + std::to_string(branches_.size()) + "\n");
 	CalculateRadius(branches_.front().get(), tree);
 	CreateBranchFrame();
-	return primitiveGenerator_->CreateBranch("TreeMesh" + std::to_string(treeMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
+	return primitiveGenerator_->CreateBranch("BranchMesh" + std::to_string(branchMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
 }
 
 LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
@@ -81,7 +83,7 @@ LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	Vector3 leafNormal = leafSide.cross(leafLongAxis).normalized();
 
 	// 葉の位置と回転
-	leafTransform.position = leafPosition + leafDirection * (branch->radius + 0.05f);
+	leafTransform.position = leafPosition + leafDirection * (branch->radius + 0.15f);
 	leafTransform.rotation = Quaternion::LookRotation(leafNormal, leafSide);
 	return leafTransform;
 }
@@ -166,7 +168,6 @@ void TreeGenerator::GenerateTrunk(float trunkHeight, float branchLength) {
 		auto trunkSegment = std::make_unique<Branch>();
 		trunkSegment->position = parent->position + trunkSegment->direction * branchLength;
 		trunkSegment->parent = parent;
-		trunkSegment->generation = parent->generation + 1;
 		trunkSegment->isTrunk = true;
 		parent->children.emplace_back(trunkSegment.get());
 		AddBranchToGrid(trunkSegment.get());
@@ -256,7 +257,6 @@ void TreeGenerator::GrowBranches(float branchLength, uint32_t maxBranches) {
 		}
 
 		child->parent = branch.get();
-		child->generation = branch->generation + 1;
 		branch->children.emplace_back(child.get());
 		AddBranchToGrid(child.get());
 		newBranches.emplace_back(std::move(child));
@@ -269,18 +269,6 @@ void TreeGenerator::RemoveLeaves() {
 }
 
 float TreeGenerator::CalculateRadius(Branch *branch, const TreeConfig &tree) {
-	if (tree.useRadiusTaper) {
-		float sum = 0.0f;
-		for (Branch *child : branch->children) {
-			float radius = CalculateRadius(child, tree);
-			sum += std::pow(radius, 4.0f);
-		}
-		float derivedRadius = branch->children.empty() ? 0.0f : std::pow(sum, 1.0f / std::max(tree.gamma, 0.1f));
-		float taperRadius = std::max(tree.tipRadius, tree.branchRadius * std::exp(-static_cast<float>(branch->generation) * 0.045f));
-		branch->radius = std::max(taperRadius, derivedRadius);
-		return branch->radius;
-	}
-
 	if (branch->children.empty()) {
 		branch->radius = tree.minRadius;
 		return branch->radius;
@@ -443,7 +431,7 @@ BranchFrame TreeGenerator::TransportFrame(const BranchFrame &previous, const Vec
 	return result;
 }
 
-void TreeConfigInspector::Draw([[maybe_unused]] uint32_t entity) {
+void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("TreeConfig")) {
 		if (auto treeConfig = registry_->GetComponent<TreeConfig>(entity)) {
@@ -472,9 +460,6 @@ void TreeConfigInspector::Draw([[maybe_unused]] uint32_t entity) {
 			constexpr uint32_t maxValue = std::numeric_limits<uint32_t>::max();
 			ImGui::DragScalar("LeafCount", ImGuiDataType_U32, &treeConfig->leafCount, 1, &minValue, &maxValue);
 			ImGui::DragFloat("MinRadius", &treeConfig->minRadius, 0.01f, 0.0f, std::numeric_limits<float>::max());
-			ImGui::DragFloat("BranchRadius", &treeConfig->branchRadius, 0.01f, 0.0f, std::numeric_limits<float>::max());
-			ImGui::DragFloat("TipRadius", &treeConfig->tipRadius, 0.01f, 0.0f, std::numeric_limits<float>::max());
-			ImGui::Checkbox("UseRadiusTaper", &treeConfig->useRadiusTaper);
 			ImGui::DragFloat("Gamma", &treeConfig->gamma, 0.01f, 0.0f, std::numeric_limits<float>::max());
 			ImGui::DragFloat("InfluenceRadius", &treeConfig->influenceRadius, 0.01f, 0.0f, std::numeric_limits<float>::max());
 			ImGui::DragFloat("KillRadius", &treeConfig->killRadius, 0.01f, 0.0f, std::numeric_limits<float>::max());
@@ -485,14 +470,34 @@ void TreeConfigInspector::Draw([[maybe_unused]] uint32_t entity) {
 			ImGui::DragScalar("MaxBranches", ImGuiDataType_U32, &treeConfig->maxBranches, 1, &minValue, &maxValue);
 
 			if (ImGui::Button("Generate")) {
+				const uint32_t kLeafPerBranch = 3;
 				uint32_t textureHandle = textureManager_->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
-				uint32_t branchMaterialEntity = entityManager_->CreateMaterialEntity(textureHandle);
-				Primitive treePrimitive = treeGenerator_->Generate(*treeConfig);
-				uint32_t branchEntity = entityManager_->CreateBranchEntity(treePrimitive, branchMaterialEntity);
+				Material material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
+				Entity branchMaterialEntity = entityManager_->CreateMaterialEntity(material);
+				textureHandle = textureManager_->GetTextureReadHandle("white8x8.png");
+				material.textureHandle = textureHandle;
+				Entity whiteMaterialEntity = entityManager_->CreateMaterialEntity(material);
+				const Primitive branchPrimitive = treeGenerator_->Generate(*treeConfig);
+				const Primitive leafPrimitive = primitiveGenerator_->CreatePlane("LeafMesh", "white8x8.png");
+				Entity branchEntity = entityManager_->CreateBranchEntity(branchPrimitive, branchMaterialEntity);
+				uint32_t branchCount = treeGenerator_->GetBranchCount();
+				leafEntities_.emplace_back(std::vector<Entity>());
+				for (uint32_t i = 0; i < branchCount; i++) {
+					if (!treeGenerator_->IsTrunk(i)) {
+						for (uint32_t j = 0; j < kLeafPerBranch; j++) {
+							LeafTransform leafTransform = treeGenerator_->GetLeafTransform(i);
+							Entity leafEntity = entityManager_->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, entity, leafTransform.position, leafTransform.rotation, branchEntity, branchCount * kLeafPerBranch);
+							leafEntities_.back().emplace_back(leafEntity);
+						}
+					}
+				}
 				branchEntities_.emplace_back(branchEntity);
 			}
 
 			if (ImGui::Button("Delete") && !branchEntities_.empty()) {
+				for (Entity leafEntity : leafEntities_.back()) {
+					entityManager_->DestroyEntity(leafEntity);
+				}
 				entityManager_->DestroyEntity(branchEntities_.back());
 			}
 		}

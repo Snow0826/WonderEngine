@@ -1,7 +1,8 @@
 #include "Player.h"
 #include "EntityComponentSystem.h"
+#include "EntityName.h"
 #include "World.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include "Model.h"
 #include "InstanceData.h"
 #include "RigidBody.h"
@@ -16,7 +17,7 @@ namespace {
 	constexpr Vector3 kWorldUp = { 0.0f, 1.0f, 0.0f };	// ワールド座標系の上方向ベクトル
 }
 
-void Player::Initialize(uint32_t materialEntity) {
+void Player::Initialize(Entity materialEntity) {
 	auto materialIndex = registry_->GetComponent<Index<Material>>(materialEntity);
 	assert(materialIndex);
 
@@ -24,10 +25,9 @@ void Player::Initialize(uint32_t materialEntity) {
 	Index<TransformData> transformIndex = gpuDataPools_->transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(transform, false));
 	InstanceData instanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex->value };
 	entity_ = registry_->GenerateEntity();
-	registry_->AddComponent(entity_, Name{ .value = "Player" });
+	registry_->AddComponent(entity_, EntityName{ .value = "Player" });
 	registry_->AddComponent(entity_, MeshType::kModel);
 	registry_->AddComponent(entity_, BlendMode::kBlendModeNone);
-	registry_->AddComponent(entity_, DirtyIndirectCommandData{});
 	registry_->AddComponent(entity_, transform);
 	registry_->AddComponent(entity_, transformIndex);
 	registry_->AddComponent(entity_, instanceData);

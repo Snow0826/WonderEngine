@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdint>
+#include <Entity.h>
+#include <limits>
 
 /// @brief 選択コンテキスト
 struct SelectionContext final {
-	uint32_t selectedEntity = UINT32_MAX;	// 選択されたエンティティ
+	Entity selectedEntity = std::numeric_limits<Entity>::max();	// 選択されたエンティティ
 };

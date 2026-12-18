@@ -96,6 +96,10 @@
     <ClCompile Include="game\Source\Scene\SampleScene.cpp" />
     <ClCompile Include="game\Source\Scene\TestScene.cpp" />
     <ClCompile Include="engine\Source\Component\InstanceData.cpp" />
+    <ClCompile Include="engine\Source\Component\EntityName.cpp" />
+    <ClCompile Include="engine\Source\Component\LeafInfo.cpp" />
+    <ClCompile Include="engine\Source\Component\DrawMeshData.cpp" />
+    <ClCompile Include="engine\Source\System\RangeAllocator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Scene\SoundHandle.h" />
@@ -171,7 +175,7 @@
     <ClInclude Include="engine\Include\System\TreeGenerator.h" />
     <ClInclude Include="engine\Include\System\TreeSpeciesDatabase.h" />
     <ClInclude Include="engine\Include\Component\MeshType.h" />
-    <ClInclude Include="engine\Include\System\ComponentDrawerRegistry.h" />
+    <ClInclude Include="engine\Include\System\ComponentInspectorRegistry.h" />
     <ClInclude Include="engine\Include\System\HierarchyWindow.h" />
     <ClInclude Include="engine\Include\System\InspectorWindow.h" />
     <ClInclude Include="engine\Include\System\SelectionContext.h" />
@@ -207,6 +211,13 @@
     <ClInclude Include="game\Include\Scene\TestScene.h" />
     <ClInclude Include="engine\Include\System\GPUDataPool.h" />
     <ClInclude Include="engine\Include\Component\InstanceData.h" />
+    <ClInclude Include="engine\Include\Component\EntityName.h" />
+    <ClInclude Include="engine\Include\System\Entity.h" />
+    <ClInclude Include="engine\Include\Component\LeafInfo.h" />
+    <ClInclude Include="engine\Include\Component\DrawMeshData.h" />
+    <ClInclude Include="engine\Include\System\RangeAllocator.h" />
+    <ClInclude Include="engine\Include\System\GPUDataRangePool.h" />
+    <ClInclude Include="engine\Include\System\GPUDataIndexPool.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

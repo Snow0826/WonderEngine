@@ -1,6 +1,6 @@
 #pragma once
 #include "Matrix4x4.h"
-#include <cstdint>
+#include <Entity.h>
 
 /// @brief ソフトボディデータ(GPU)
 struct SoftBodyDataForGPU final {
@@ -55,7 +55,7 @@ public:
 
 	/// @brief ソフトボディインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;

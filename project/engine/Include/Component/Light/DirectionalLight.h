@@ -1,6 +1,7 @@
 #pragma once
 #include "Vector3.h"
 #include "Vector4.h"
+#include <Entity.h>
 
 /// @brief 平行光源
 struct DirectionalLight final {
@@ -20,7 +21,7 @@ public:
 
 	/// @brief 平行光源インスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;

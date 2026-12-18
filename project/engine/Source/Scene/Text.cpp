@@ -22,7 +22,7 @@ Text TextManager::CreateText(const std::string &text, float x, float y) {
 		sprite.spriteData.size.y = static_cast<float>(kFontHeight);
 		sprite.spriteData.position.x = x + static_cast<float>(kFontWidth) * static_cast<float>(i); // 次の文字の位置に移動
 		sprite.spriteData.position.y = y;
-		uint32_t entity = registry_->GenerateEntity();
+		Entity entity = registry_->GenerateEntity();
 		registry_->AddComponent(entity, BlendMode::kBlendModeNormal);
 		registry_->AddComponent(entity, sprite);
 		registry_->AddComponent(entity, EulerTransform{});
@@ -58,8 +58,7 @@ void TextManager::CreateQuaternionText(const std::string &label, const Quaternio
 
 void TextManager::SetText(const Text &textData, const std::string &text) {
 	for (size_t i = 0; i < textData.entities.size() && i < text.size(); ++i) {
-		Sprite *sprite = registry_->GetComponent<Sprite>(textData.entities[i]);
-		if (sprite) {
+		if (auto sprite = registry_->GetComponent<Sprite>(textData.entities[i])) {
 			int32_t ascii = static_cast<uint8_t>(text[i]);
 			int32_t index = ascii - 32;   // 画像はスペース(32)から始まっている
 			int32_t col = index % kFontLineCount;
@@ -72,8 +71,7 @@ void TextManager::SetText(const Text &textData, const std::string &text) {
 
 void TextManager::SetTextPosition(const Text &textData, float x, float y) {
 	for (size_t i = 0; i < textData.entities.size(); ++i) {
-		Sprite *sprite = registry_->GetComponent<Sprite>(textData.entities[i]);
-		if (sprite) {
+		if (auto sprite = registry_->GetComponent<Sprite>(textData.entities[i])) {
 			sprite->spriteData.position.x = x + static_cast<float>(kFontWidth) * static_cast<float>(i);
 			sprite->spriteData.position.y = y;
 		}

@@ -2,6 +2,7 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include "Matrix4x4.h"
+#include <Entity.h>
 
 /// @brief マテリアルデータが変更されたフラグ
 struct DirtyMaterial final {};
@@ -21,7 +22,7 @@ struct Material final {
 
 class Registry;
 template<typename T>
-class GPUDataPool;
+class GPUDataIndexPool;
 
 /// @brief マテリアルシステム
 class MaterialSystem final {
@@ -32,7 +33,7 @@ public:
 
 	/// @brief マテリアルデータの転送
 	/// @param pool マテリアルデータプール
-	void TransferMaterial(GPUDataPool<Material> &pool);
+	void TransferMaterial(GPUDataIndexPool<Material> &pool);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -47,7 +48,7 @@ public:
 
 	/// @brief マテリアルインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

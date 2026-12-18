@@ -1,6 +1,6 @@
 #include "Transform.h"
 #include "EntityComponentSystem.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -8,13 +8,13 @@
 #endif // USE_IMGUI
 
 void TransformSystem::Update() {
-	registry_->ForEach<DirtyTransform>([&](uint32_t entity, DirtyTransform *dirtyTransform) {
+	registry_->ForEach<DirtyTransform>([&](Entity entity, DirtyTransform *dirtyTransform) {
 		UpdateWorldMatrix(entity, MakeIdentity4x4());
 		}, exclude<Disabled>());
 }
 
-void TransformSystem::TransferTransformData(GPUDataPool<TransformData> &pool) {
-	registry_->ForEach<Index<TransformData>, DirtyTransformData>([&](uint32_t entity, Index<TransformData> *index, DirtyTransformData *dirtyTransformData) {
+void TransformSystem::TransferTransformData(GPUDataIndexPool<TransformData> &pool) {
+	registry_->ForEach<Index<TransformData>, DirtyTransformData>([&](Entity entity, Index<TransformData> *index, DirtyTransformData *dirtyTransformData) {
 		TransformData transformData;
 		bool enableBillboard = registry_->HasComponent<EnableBillboard>(entity);
 		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
@@ -26,7 +26,7 @@ void TransformSystem::TransferTransformData(GPUDataPool<TransformData> &pool) {
 		}, exclude<Disabled>());
 }
 
-void TransformSystem::MarkDirty(uint32_t entity) {
+void TransformSystem::MarkDirty(Entity entity) {
 	if (!registry_->HasComponent<DirtyTransform>(entity)) {
 		registry_->AddComponent(entity, DirtyTransform{});
 	}
@@ -36,7 +36,7 @@ void TransformSystem::MarkDirty(uint32_t entity) {
 	}
 
 	if (auto relationship = registry_->GetComponent<Relationship>(entity)) {
-		for (uint32_t child : relationship->children) {
+		for (Entity child : relationship->children) {
 			MarkDirty(child);
 		}
 	}
@@ -108,126 +108,99 @@ bool TransformSystem::ManipulateTransform([[maybe_unused]] float *cameraView, [[
 #endif // USE_IMGUI
 }
 
-Vector3 TransformSystem::GetRight(uint32_t entity) {
-	EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-	QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-	if (!eulerTransform && !quaternionTransform) {
-		return Vector3{};
-	}
+Vector3 TransformSystem::GetRight(Entity entity) {
 	Vector3 right;
-	if (eulerTransform) {
-		right = { eulerTransform->worldMatrix.m[0][0], eulerTransform->worldMatrix.m[0][1], eulerTransform->worldMatrix.m[0][2] };
-	} else {
-		right = { quaternionTransform->worldMatrix.m[0][0], quaternionTransform->worldMatrix.m[0][1], quaternionTransform->worldMatrix.m[0][2] };
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		right = { commonTransform->worldMatrix.m[0][0], commonTransform->worldMatrix.m[0][1], commonTransform->worldMatrix.m[0][2] };
 	}
 	return right.normalized();
 }
 
-Vector3 TransformSystem::GetUp(uint32_t entity) {
-	EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-	QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-	if (!eulerTransform && !quaternionTransform) {
-		return Vector3{};
-	}
+Vector3 TransformSystem::GetUp(Entity entity) {
 	Vector3 up;
-	if (eulerTransform) {
-		up = { eulerTransform->worldMatrix.m[1][0], eulerTransform->worldMatrix.m[1][1], eulerTransform->worldMatrix.m[1][2] };
-	} else {
-		up = { quaternionTransform->worldMatrix.m[1][0], quaternionTransform->worldMatrix.m[1][1], quaternionTransform->worldMatrix.m[1][2] };
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		up = { commonTransform->worldMatrix.m[1][0], commonTransform->worldMatrix.m[1][1], commonTransform->worldMatrix.m[1][2] };
 	}
 	return up.normalized();
 }
 
-Vector3 TransformSystem::GetForward(uint32_t entity) {
-	EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-	QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-	if (!eulerTransform && !quaternionTransform) {
-		return Vector3{};
-	}
+Vector3 TransformSystem::GetForward(Entity entity) {
 	Vector3 forward;
-	if (eulerTransform) {
-		forward = { eulerTransform->worldMatrix.m[2][0], eulerTransform->worldMatrix.m[2][1], eulerTransform->worldMatrix.m[2][2] };
-	} else {
-		forward = { quaternionTransform->worldMatrix.m[2][0], quaternionTransform->worldMatrix.m[2][1], quaternionTransform->worldMatrix.m[2][2] };
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		forward = { commonTransform->worldMatrix.m[2][0], commonTransform->worldMatrix.m[2][1], commonTransform->worldMatrix.m[2][2] };
 	}
 	return forward.normalized();
 }
 
-Vector3 TransformSystem::GetWorldPosition(uint32_t entity) {
-	EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-	QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-	if (!eulerTransform && !quaternionTransform) {
-		return Vector3{};
-	}
+Vector3 TransformSystem::GetWorldPosition(Entity entity) {
 	Vector3 worldPosition;
-	if (eulerTransform) {
-		worldPosition = { eulerTransform->worldMatrix.m[3][0], eulerTransform->worldMatrix.m[3][1], eulerTransform->worldMatrix.m[3][2] };
-	} else {
-		worldPosition = { quaternionTransform->worldMatrix.m[3][0], quaternionTransform->worldMatrix.m[3][1], quaternionTransform->worldMatrix.m[3][2] };
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		worldPosition = { commonTransform->worldMatrix.m[3][0], commonTransform->worldMatrix.m[3][1], commonTransform->worldMatrix.m[3][2] };
 	}
 	return worldPosition;
 }
 
 TransformData TransformSystem::EulerTransformToTransformData(const EulerTransform &eulerTransform, bool enableBillboard) {
-	TransformData transformData;
-	transformData.scale = eulerTransform.scale;
-	transformData.rotate = Quaternion::EulerToQuaternion(eulerTransform.rotate);
-	transformData.translate = eulerTransform.translate;
-	transformData.enableBillboard = enableBillboard ? 1u : 0u;
-	return transformData;
+	return TransformData{
+		.scale = eulerTransform.scale,
+		.rotate = Quaternion::EulerToQuaternion(eulerTransform.rotate),
+		.translate = eulerTransform.translate,
+		.enableBillboard = enableBillboard ? 1u : 0u
+	};;
 }
 
 TransformData TransformSystem::QuaternionTransformToTransformData(const QuaternionTransform &quaternionTransform, bool enableBillboard) {
-	TransformData transformData;
-	transformData.scale = quaternionTransform.scale;
-	transformData.rotate = quaternionTransform.rotate;
-	transformData.translate = quaternionTransform.translate;
-	transformData.enableBillboard = enableBillboard ? 1u : 0u;
-	return transformData;
+	return TransformData{
+		.scale = quaternionTransform.scale,
+		.rotate = quaternionTransform.rotate,
+		.translate = quaternionTransform.translate,
+		.enableBillboard = enableBillboard ? 1u : 0u
+	};
 }
 
-void TransformSystem::UpdateWorldMatrix(uint32_t entity, const Matrix4x4 &parentWorldMatrix) {
+void TransformSystem::UpdateWorldMatrix(Entity entity, const Matrix4x4 &parentWorldMatrix) {
 	Matrix4x4 currentWorldMatrix = parentWorldMatrix;
-	if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
-		// 回転行列の更新
-		if (!eulerTransform->rotate.isZero()) {
-			eulerTransform->rotateMatrix = MakeRotateMatrix(eulerTransform->rotate);
-		}
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
+			// 回転行列の更新
+			if (!eulerTransform->rotate.isZero()) {
+				commonTransform->rotateMatrix = MakeRotateMatrix(eulerTransform->rotate);
+			}
 
-		// ピボット補正付きの変換
-		Matrix4x4 toPivot = MakeTranslateMatrix(-eulerTransform->pivot);
-		Matrix4x4 srt = MakeAffineMatrix(eulerTransform->scale, eulerTransform->rotateMatrix, eulerTransform->translate);
-		Matrix4x4 fromPivot = MakeTranslateMatrix(eulerTransform->pivot);
-		Matrix4x4 local = toPivot * srt * fromPivot;
-		eulerTransform->worldMatrix = local * parentWorldMatrix;
-		currentWorldMatrix = eulerTransform->worldMatrix;
-	} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
-		// 回転行列の更新
-		if (quaternionTransform->rotate != Quaternion::IdentityQuaternion()) {
-			quaternionTransform->rotateMatrix = quaternionTransform->rotate.MakeRotateMatrix();
-		}
+			// ピボット補正付きの変換
+			Matrix4x4 toPivot = MakeTranslateMatrix(-commonTransform->pivot);
+			Matrix4x4 srt = MakeAffineMatrix(eulerTransform->scale, commonTransform->rotateMatrix, eulerTransform->translate);
+			Matrix4x4 fromPivot = MakeTranslateMatrix(commonTransform->pivot);
+			Matrix4x4 local = toPivot * srt * fromPivot;
+			commonTransform->worldMatrix = local * parentWorldMatrix;
+			currentWorldMatrix = commonTransform->worldMatrix;
+		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
+			// 回転行列の更新
+			if (quaternionTransform->rotate != Quaternion::IdentityQuaternion()) {
+				commonTransform->rotateMatrix = quaternionTransform->rotate.MakeRotateMatrix();
+			}
 
-		// ピボット補正付きの変換
-		Matrix4x4 toPivot = MakeTranslateMatrix(-quaternionTransform->pivot);
-		Matrix4x4 srt = MakeAffineMatrix(quaternionTransform->scale, quaternionTransform->rotateMatrix, quaternionTransform->translate);
-		Matrix4x4 fromPivot = MakeTranslateMatrix(quaternionTransform->pivot);
-		Matrix4x4 local = toPivot * srt * fromPivot;
-		quaternionTransform->worldMatrix = local * parentWorldMatrix;
-		currentWorldMatrix = quaternionTransform->worldMatrix;
+			// ピボット補正付きの変換
+			Matrix4x4 toPivot = MakeTranslateMatrix(-commonTransform->pivot);
+			Matrix4x4 srt = MakeAffineMatrix(quaternionTransform->scale, commonTransform->rotateMatrix, quaternionTransform->translate);
+			Matrix4x4 fromPivot = MakeTranslateMatrix(commonTransform->pivot);
+			Matrix4x4 local = toPivot * srt * fromPivot;
+			commonTransform->worldMatrix = local * parentWorldMatrix;
+			currentWorldMatrix = commonTransform->worldMatrix;
+		}
 	}
 
 	// 子エンティティのワールド行列を更新
 	if (auto relationship = registry_->GetComponent<Relationship>(entity)) {
-		for (uint32_t child : relationship->children) {
+		for (Entity child : relationship->children) {
 			UpdateWorldMatrix(child, currentWorldMatrix);
 		}
 	}
 }
 
-void TransformInspector::DrawEulerTransform([[maybe_unused]] uint32_t entity) {
+void TransformInspector::DrawEulerTransform([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
-	EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-	if (eulerTransform) {
+	if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
 		if (ImGui::TreeNode("EulerTransform")) {
 			TransformSystem transformSystem{ registry_ };
 			if (ImGui::DragFloat3("scale", &eulerTransform->scale.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
@@ -250,28 +223,6 @@ void TransformInspector::DrawEulerTransform([[maybe_unused]] uint32_t entity) {
 				transformSystem.MarkDirty(entity);
 			}
 
-			if (ImGui::DragFloat3("pivot", &eulerTransform->pivot.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
-				transformSystem.MarkDirty(entity);
-			}
-
-			if (ImGui::TreeNode("RotateMatrix")) {
-				for (size_t i = 0; i < 4; i++) {
-					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &eulerTransform->rotateMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
-						transformSystem.MarkDirty(entity);
-					}
-				}
-				ImGui::TreePop();
-			}
-
-			if (ImGui::TreeNode("WorldMatrix")) {
-				for (size_t i = 0; i < 4; i++) {
-					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &eulerTransform->worldMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
-						transformSystem.MarkDirty(entity);
-					}
-				}
-				ImGui::TreePop();
-			}
-
 			if (ImGui::Button("Reset")) {
 				*eulerTransform = EulerTransform{};
 				transformSystem.MarkDirty(entity);
@@ -282,10 +233,9 @@ void TransformInspector::DrawEulerTransform([[maybe_unused]] uint32_t entity) {
 #endif // USE_IMGUI
 }
 
-void TransformInspector::DrawQuaternionTransform([[maybe_unused]] uint32_t entity) {
+void TransformInspector::DrawQuaternionTransform([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
-	QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-	if (quaternionTransform) {
+	if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
 		if (ImGui::TreeNode("QuaternionTransform")) {
 			TransformSystem transformSystem{ registry_ };
 			if (ImGui::DragFloat3("scale", &quaternionTransform->scale.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
@@ -300,13 +250,28 @@ void TransformInspector::DrawQuaternionTransform([[maybe_unused]] uint32_t entit
 				transformSystem.MarkDirty(entity);
 			}
 
-			if (ImGui::DragFloat3("pivot", &quaternionTransform->pivot.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
+			if (ImGui::Button("Reset")) {
+				*quaternionTransform = QuaternionTransform{};
+				transformSystem.MarkDirty(entity);
+			}
+			ImGui::TreePop();
+		}
+	}
+#endif // USE_IMGUI
+}
+
+void TransformInspector::DrawCommonTransform([[maybe_unused]] Entity entity) {
+#ifdef USE_IMGUI
+	if (auto commonTransform = registry_->GetComponent<CommonTransform>(entity)) {
+		if (ImGui::TreeNode("CommonTransform")) {
+			TransformSystem transformSystem{ registry_ };
+			if (ImGui::DragFloat3("pivot", &commonTransform->pivot.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
 			}
 
 			if (ImGui::TreeNode("RotateMatrix")) {
 				for (size_t i = 0; i < 4; i++) {
-					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &quaternionTransform->rotateMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
+					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &commonTransform->rotateMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 						transformSystem.MarkDirty(entity);
 					}
 				}
@@ -315,7 +280,7 @@ void TransformInspector::DrawQuaternionTransform([[maybe_unused]] uint32_t entit
 
 			if (ImGui::TreeNode("WorldMatrix")) {
 				for (size_t i = 0; i < 4; i++) {
-					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &quaternionTransform->worldMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
+					if (ImGui::DragFloat4(("Row " + std::to_string(i)).c_str(), &commonTransform->worldMatrix.m[i][0], 0.001f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 						transformSystem.MarkDirty(entity);
 					}
 				}
@@ -323,7 +288,7 @@ void TransformInspector::DrawQuaternionTransform([[maybe_unused]] uint32_t entit
 			}
 
 			if (ImGui::Button("Reset")) {
-				*quaternionTransform = QuaternionTransform{};
+				*commonTransform = CommonTransform{};
 				transformSystem.MarkDirty(entity);
 			}
 			ImGui::TreePop();

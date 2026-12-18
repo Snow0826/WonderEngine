@@ -1,7 +1,8 @@
 #include "GroundFactory.h"
 #include "EntityComponentSystem.h"
+#include "EntityName.h"
 #include "World.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include "Primitive.h"
 #include "Texture.h"
 #include "Transform.h"
@@ -18,8 +19,8 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	Index<TransformData> transformIndex = gpuDataPools.transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(transform, false));
 	Index<Material> materialIndex = gpuDataPools.materialPool->Allocator(material);
 	InstanceData instanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex.value };
-	uint32_t entity = registry.GenerateEntity();
-	registry.AddComponent(entity, Name{ .value = "Ground" });
+	Entity entity = registry.GenerateEntity();
+	registry.AddComponent(entity, EntityName{ .value = "Ground" });
 	registry.AddComponent(entity, MeshType::kPlane);
 	registry.AddComponent(entity, BlendMode::kBlendModeNone);
 	registry.AddComponent(entity, transform);
@@ -27,7 +28,6 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	registry.AddComponent(entity, instanceData);
 	registry.AddComponent(entity, UVTransform{ .scale = { 8.0f, 8.0f } });
 	registry.AddComponent(entity, DirtyMaterial{});
-	registry.AddComponent(entity, DirtyIndirectCommandData{});
 	registry.AddComponent(entity, transformIndex);
 	registry.AddComponent(entity, materialIndex);
 	registry.AddComponent(entity, gpuDataPools.instanceDataPool->Allocator(instanceData));
@@ -39,13 +39,12 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	materialIndex = gpuDataPools.materialPool->Allocator(material);
 	instanceData = InstanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex.value };
 	entity = registry.GenerateEntity();
-	registry.AddComponent(entity, Name{ .value = "FootprintMap" });
+	registry.AddComponent(entity, EntityName{ .value = "FootprintMap" });
 	registry.AddComponent(entity, MeshType::kPlane);
 	registry.AddComponent(entity, BlendMode::kBlendModeAdditive);
 	registry.AddComponent(entity, transform);
 	registry.AddComponent(entity, material);
 	registry.AddComponent(entity, instanceData);
-	registry.AddComponent(entity, DirtyIndirectCommandData{});
 	registry.AddComponent(entity, transformIndex);
 	registry.AddComponent(entity, materialIndex);
 	registry.AddComponent(entity, gpuDataPools.instanceDataPool->Allocator(instanceData));

@@ -11,6 +11,7 @@
 #include "Material.h"
 #include "UVTransform.h"
 #include "InstanceData.h"
+#include "DrawMeshData.h"
 #include "Model.h"
 #include "Primitive.h"
 #include "Sprite.h"
@@ -29,6 +30,7 @@
 #include "Logger.h"
 #include <d3dx12.h>
 #include <unordered_map>
+#include <algorithm>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -60,11 +62,11 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 		constantBuffer = std::make_unique<ConstantBuffer>();
 	}
 
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->Initialize(device, sizeof(PerViewData), 3);
+	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->Initialize(device, sizeof(PerViewData), kMaxPerView);
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->SetName("PerView");
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->Initialize(device, sizeof(CameraPosition), 1);
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->SetName("CameraPosition");
-	constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->Initialize(device, sizeof(DirectionalLight), 1);
+	constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->Initialize(device, sizeof(DirectionalLight), kMaxDirectionalLight);
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->SetName("DirectionalLight");
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kFrustum)]->Initialize(device, sizeof(Frustum), 1);
 	constantBuffers_[static_cast<size_t>(ConstantBufferType::kFrustum)]->SetName("Frustum");
@@ -197,58 +199,6 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 	srvBufferDesc.Buffer.StructureByteStride = sizeof(SdBoxData);	// 構造体のサイズ
 	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
 	Logger::Log(logStream, "SdBoxData SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
-
-	// MeshInfoForAABB用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kMeshInfoForAABB);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(MeshInfoForAABB) * kMaxMeshes);
-	structuredBuffers_[structuredBufferIndex]->SetName("MeshInfoForAABB");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&meshInfoForAABB_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// MeshInfoForAABB用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxMeshes;						// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(MeshInfoForAABB);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-	Logger::Log(logStream, "MeshInfoForAABB SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
-
-	// VertexDataForAABB用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kVertexDataForAABB);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(VertexDataForAABB) * kMaxVertices);
-	structuredBuffers_[structuredBufferIndex]->SetName("VertexDataForAABB");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&vertexDataForAABB_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// VertexDataForAABB用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxVertices;						// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(VertexDataForAABB);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-	Logger::Log(logStream, "VertexDataForAABB SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
-
-	// CullingObjectData用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kCullingObjectData);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(CullingObjectData) * kMaxObject);
-	structuredBuffers_[structuredBufferIndex]->SetName("CullingObjectData");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&cullingObjectData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// CullingObjectData用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxObject;							// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(CullingObjectData);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-	Logger::Log(logStream, "CullingObjectData SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
-
-	// IndirectCommandMeshData用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kIndirectCommandMeshData);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(IndirectCommandMeshData) * kMaxMeshes);
-	structuredBuffers_[structuredBufferIndex]->SetName("IndirectCommandMeshData");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&indirectCommandMeshData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// IndirectCommandMeshData用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxMeshes;								// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(IndirectCommandMeshData);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-	Logger::Log(logStream, "IndirectCommandMeshData SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
 
 	// Footprint用StructuredBufferの作成
 	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kFootprint);
@@ -545,22 +495,11 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 
 World::~World() = default;
 
-void World::Initialize() {
-	meshCounter_ = 0;
-	vertexCounter_ = 0;
-	indexCounter_ = 0;
-	cullingConstantsData_.objectCount = 0;
-	ZeroMemory(meshInfoForAABB_, sizeof(MeshInfoForAABB) * kMaxMeshes);
-	ZeroMemory(indirectCommandMeshData_, sizeof(IndirectCommandMeshData) * kMaxMeshes);
-	ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
-}
-
 void World::Update(float deltaTime) {
 	TransferDirectionalLight();
 	TransferPointLight();
 	TransferSpotLight();
 	TransferCamera();
-	TransferIndirectCommandData();
 	TransferSkybox();
 	TransferSoftBodyData();
 	TransferGrayscaleColor();
@@ -585,15 +524,10 @@ void World::Edit() {
 #ifdef USE_IMGUI
 	ImGui::Text("Time: %.1f", perFrame_.time);
 	ImGui::Text("DeltaTime: %.4f", perFrame_.deltaTime);
-	ImGui::Text("ObjectCount: %zu", cullingConstantsData_.objectCount);
-	ImGui::Text("MeshCount: %zu", meshCounter_);
-	ImGui::Text("VertexCount: %zu", vertexCounter_);
-	ImGui::Text("IndexCount: %zu", indexCounter_);
-	ImGui::Text("TriangleCount: %zu", indexCounter_ / 3);
 
 	if (ImGui::Checkbox("Culling", &isCulling_)) {
 		if (isCulling_) {
-			registry_->AddComponentToAll<UseCulling, InstanceData>();
+			registry_->AddComponentToAll<UseCulling, InstanceDataForGPU>();
 		} else {
 			registry_->ClearComponent<UseCulling>();
 		}
@@ -707,16 +641,18 @@ void World::CopyLineData(const Rendering::Line *data, size_t size) {
 
 void World::TransferDirectionalLight() {
 	uint32_t directionalLightCounter = 0;
-	registry_->ForEach<DirectionalLight>([&](uint32_t entity, DirectionalLight *directionalLight) {
-		constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->CopyData(directionalLight, sizeof(DirectionalLight), directionalLightCounter);
-		directionalLightCounter++;
+	registry_->ForEach<DirectionalLight>([&](Entity entity, DirectionalLight *directionalLight) {
+		if (directionalLightCounter < kMaxDirectionalLight) {
+			constantBuffers_[static_cast<size_t>(ConstantBufferType::kDirectionalLight)]->CopyData(directionalLight, sizeof(DirectionalLight), directionalLightCounter);
+			directionalLightCounter++;
+		}
 		}, exclude<Disabled>());
 }
 
 void World::TransferPointLight() {
 	uint32_t pointLightCounter = 0;
 	ZeroMemory(pointLightData_, sizeof(PointLight) * kMaxPointLight);
-	registry_->ForEach<PointLight>([&](uint32_t entity, PointLight *pointLight) {
+	registry_->ForEach<PointLight>([&](Entity entity, PointLight *pointLight) {
 		pointLightData_[pointLightCounter] = *pointLight;
 		pointLightCounter++;
 		}, exclude<Disabled>());
@@ -725,7 +661,7 @@ void World::TransferPointLight() {
 void World::TransferSpotLight() {
 	uint32_t spotLightCounter = 0;
 	ZeroMemory(spotLightData_, sizeof(SpotLight) * kMaxSpotLight);
-	registry_->ForEach<SpotLight>([&](uint32_t entity, SpotLight *spotLight) {
+	registry_->ForEach<SpotLight>([&](Entity entity, SpotLight *spotLight) {
 		spotLightData_[spotLightCounter] = *spotLight;
 		spotLightCounter++;
 		}, exclude<Disabled>());
@@ -734,122 +670,28 @@ void World::TransferSpotLight() {
 void World::TransferCamera() {
 	TransformSystem transformSystem{ registry_ };
 	uint32_t cameraIndex = 1;
-	registry_->ForEach<Camera, QuaternionTransform>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform) {
-		PerViewData perViewData = MakePerView(*camera, *transform);
-		CameraPosition cameraPosition = {
-			.worldPosition = transformSystem.GetWorldPosition(entity)
-		};
-		Frustum frustum = MakeFrustum(perViewData);
-		if (registry_->HasComponent<MainCamera>(entity)) {
-			depthMaterial_.projectionInverse = perViewData.projection.inverse();
-			constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->CopyData(&cameraPosition, sizeof(CameraPosition), 0);
-			constantBuffers_[static_cast<size_t>(ConstantBufferType::kFrustum)]->CopyData(&frustum, sizeof(Frustum), 0);
-		}
-		constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->CopyData(&perViewData, sizeof(PerViewData), cameraIndex);
-		cameraIndex++;
-		}, exclude<Disabled>());
-}
-
-void World::TransferIndirectCommandData() {
-	uint32_t vertexOffset = 0;
-	std::unordered_map<std::string, uint32_t> meshIndexMap;
-	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, DirtyIndirectCommandData *dirtyIndirectCommandData) {
-		std::string meshName;
-		ModelAsset *modelAsset = nullptr;
-		if (auto model = registry_->GetComponent<Model>(entity)) {
-			modelAsset = modelManager_->FindModel(model->name);
-			const MeshData mesh = modelAsset->modelData.meshes.back();
-			meshName = mesh.meshName;
-		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
-			meshName = primitive->meshName;
-		}
-
-		// メッシュデータの更新
-		auto it = meshIndexMap.find(meshName);
-		if (it == meshIndexMap.end()) {
-			meshIndexMap[meshName] = meshCounter_;
-			if (registry_->HasComponent<SkinMesh>(entity) && modelAsset) {
-				indirectCommandMeshData_[meshCounter_].vertexBufferView = skinClusterManager_->GetOutputVertexBufferView(modelAsset->skinClusterHandle);
-			} else {
-				indirectCommandMeshData_[meshCounter_].vertexBufferView = meshManager_->GetVertexBufferView(meshName);
+	registry_->ForEach<Camera, CommonTransform>([&](Entity entity, Camera *camera, CommonTransform *transform) {
+		if (cameraIndex < kMaxPerView) {
+			PerViewData perViewData = MakePerView(*camera, *transform);
+			CameraPosition cameraPosition = {
+				.worldPosition = transformSystem.GetWorldPosition(entity)
+			};
+			Frustum frustum = MakeFrustum(perViewData);
+			if (registry_->HasComponent<MainCamera>(entity)) {
+				depthMaterial_.projectionInverse = perViewData.projection.inverse();
+				constantBuffers_[static_cast<size_t>(ConstantBufferType::kCameraPosition)]->CopyData(&cameraPosition, sizeof(CameraPosition), 0);
+				constantBuffers_[static_cast<size_t>(ConstantBufferType::kFrustum)]->CopyData(&frustum, sizeof(Frustum), 0);
 			}
-			indirectCommandMeshData_[meshCounter_].indexBufferView = meshManager_->GetIndexBufferView(meshName);
-			indirectCommandMeshData_[meshCounter_].indexCount = meshManager_->GetIndexCount(meshName);
-			meshInfoForAABB_[meshCounter_].vertexOffset = vertexOffset;
-			meshInfoForAABB_[meshCounter_].vertexCount = static_cast<uint32_t>(meshManager_->GetVertexCount(meshName));
-			meshInfoForAABB_[meshCounter_].aabbIndex = meshCounter_;
-			vertexOffset += meshInfoForAABB_[meshCounter_].vertexCount;
-			VertexData *vertexData = meshManager_->GetVertexData(meshName);
-			for (uint32_t i = 0; i < meshInfoForAABB_[meshCounter_].vertexCount; i++) {
-				vertexDataForAABB_[meshInfoForAABB_[meshCounter_].vertexOffset + i].position = vertexData[i].position;
-			}
-
-			meshCounter_++;
-		}
-
-		// シーンの頂点数とインデックス数の更新
-		vertexCounter_ += static_cast<uint32_t>(meshManager_->GetVertexCount(meshName));
-		indexCounter_ += meshManager_->GetIndexCount(meshName);
-
-		// カリングオブジェクトデータの更新
-		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].translate = eulerTransform->translate;
-			cullingObjectData_[cullingConstantsData_.objectCount].rotate = Quaternion::EulerToQuaternion(eulerTransform->rotate);
-			cullingObjectData_[cullingConstantsData_.objectCount].scale = eulerTransform->scale;
-		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].translate = quaternionTransform->translate;
-			cullingObjectData_[cullingConstantsData_.objectCount].rotate = quaternionTransform->rotate;
-			cullingObjectData_[cullingConstantsData_.objectCount].scale = quaternionTransform->scale;
-		}
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshType = *meshType;
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.blendMode = *blendMode;
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshIndex = meshIndexMap[meshName];
-		cullingObjectData_[cullingConstantsData_.objectCount].instanceIndex = instanceIndex->value;
-		cullingObjectData_[cullingConstantsData_.objectCount].useCulling = registry_->HasComponent<UseCulling>(entity) ? 1u : 0;
-		if (auto objectHandle = registry_->GetComponent<ObjectHandle>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].hasSubObject = 1u;
-			*objectHandle = ObjectHandle{ .value = cullingConstantsData_.objectCount };
-		}
-		cullingConstantsData_.objectCount++;
-		}, exclude<Disabled, SubObjectData>());
-
-	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, SubObjectData, DirtyIndirectCommandData>([&](uint32_t entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, SubObjectData *subObjectData, DirtyIndirectCommandData *dirtyIndirectCommandData) {
-		std::string meshName;
-		ModelAsset *modelAsset = nullptr;
-		if (auto model = registry_->GetComponent<Model>(entity)) {
-			modelAsset = modelManager_->FindModel(model->name);
-			const MeshData mesh = modelAsset->modelData.meshes.back();
-			meshName = mesh.meshName;
-		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
-			meshName = primitive->meshName;
-		}
-
-		auto it = meshIndexMap.find(meshName);
-		if (it == meshIndexMap.end()) {
-			meshIndexMap[meshName] = meshCounter_;
-			if (registry_->HasComponent<SkinMesh>(entity) && modelAsset) {
-				indirectCommandMeshData_[meshCounter_].vertexBufferView = skinClusterManager_->GetOutputVertexBufferView(modelAsset->skinClusterHandle);
-			} else {
-				indirectCommandMeshData_[meshCounter_].vertexBufferView = meshManager_->GetVertexBufferView(meshName);
-			}
-			indirectCommandMeshData_[meshCounter_].indexBufferView = meshManager_->GetIndexBufferView(meshName);
-			indirectCommandMeshData_[meshCounter_].indexCount = meshManager_->GetIndexCount(meshName);
-
-			if (auto parentObjectHandle = registry_->GetComponent<ObjectHandle>(subObjectData->parentEntity)) {
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshType = *meshType;
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.blendMode = *blendMode;
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.cullingMeshData.meshIndex = meshCounter_++;
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceOffset = instanceIndex->value;
-				cullingObjectData_[parentObjectHandle->value].cullingSubObjectData.instanceCount = subObjectData->instanceCount;
-			}
+			constantBuffers_[static_cast<size_t>(ConstantBufferType::kPerView)]->CopyData(&perViewData, sizeof(PerViewData), cameraIndex);
+			cameraIndex++;
 		}
 		}, exclude<Disabled>());
 }
 
 void World::TransferSkybox() {
-	registry_->ForEach<Skybox, EulerTransform>([&](uint32_t entity, Skybox *skybox, EulerTransform *eulerTransform) {
+	registry_->ForEach<Skybox, CommonTransform>([&](Entity entity, Skybox *skybox, CommonTransform *commonTransform) {
 		SkyboxForGPU skyboxForGPU{
-			.worldMatrix = eulerTransform->worldMatrix,
+			.worldMatrix = commonTransform->worldMatrix,
 			.color = skybox->color,
 		};
 		constantBuffers_[static_cast<size_t>(ConstantBufferType::kSkybox)]->CopyData(&skyboxForGPU, sizeof(SkyboxForGPU), 0);
@@ -857,9 +699,9 @@ void World::TransferSkybox() {
 }
 
 void World::TransferSoftBodyData() {
-	registry_->ForEach<SoftBodyDataForCPU, EulerTransform>([&](uint32_t entity, SoftBodyDataForCPU *softBodyData, EulerTransform *eulerTransform) {
+	registry_->ForEach<SoftBodyDataForCPU, CommonTransform>([&](Entity entity, SoftBodyDataForCPU *softBodyData, CommonTransform *commonTransform) {
 		SoftBodyDataForGPU softBodyDataForGPU{
-			.worldMatrix = eulerTransform->worldMatrix,
+			.worldMatrix = commonTransform->worldMatrix,
 			.impactVelocity = softBodyData->impactVelocity,
 			.hitTime = softBodyData->hitTime,
 			.impactScale = softBodyData->impactScale,
@@ -877,7 +719,7 @@ void World::TransferSoftBodyData() {
 
 void World::TransferRaymarchData() {
 	TransformSystem transformSystem{ registry_ };
-	registry_->ForEach<Camera, QuaternionTransform, MainCamera>([&](uint32_t entity, Camera *camera, QuaternionTransform *transform, MainCamera *mainCamera) {
+	registry_->ForEach<Camera, CommonTransform, MainCamera>([&](Entity entity, Camera *camera, CommonTransform *transform, MainCamera *mainCamera) {
 		PerViewData viewProjection = MakePerView(*camera, *transform);
 		CameraPosition cameraPosition = {
 			.worldPosition = transformSystem.GetWorldPosition(entity)
@@ -897,8 +739,8 @@ void World::TransferSdSceneData() {
 
 void World::TransferSdSphereData() {
 	uint32_t sdSphereCounter = 0;
-	registry_->ForEach<SdSphereData, EulerTransform, DirtyTransformData>([&](uint32_t entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, DirtyTransformData *dirtyTransformationMatrix) {
-		sdSphereData->inverseWorld = eulerTransform->worldMatrix.inverse();
+	registry_->ForEach<SdSphereData, EulerTransform, CommonTransform>([&](Entity entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, CommonTransform *commonTransform) {
+		sdSphereData->inverseWorld = commonTransform->worldMatrix.inverse();
 		sdSphereData->scale = eulerTransform->scale.x;
 		sdSphereData_[sdSphereCounter] = *sdSphereData;
 		sdSphereCounter++;
@@ -907,8 +749,8 @@ void World::TransferSdSphereData() {
 
 void World::TransferSdBoxData() {
 	uint32_t sdBoxCounter = 0;
-	registry_->ForEach<SdBoxData, EulerTransform, DirtyTransformData>([&](uint32_t entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, DirtyTransformData *dirtyTransformationMatrix) {
-		sdBoxData->inverseWorld = eulerTransform->worldMatrix.inverse();
+	registry_->ForEach<SdBoxData, EulerTransform, CommonTransform>([&](Entity entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, CommonTransform *commonTransform) {
+		sdBoxData->inverseWorld = commonTransform->worldMatrix.inverse();
 		sdBoxData->scale = eulerTransform->scale.x;
 		sdBoxData_[sdBoxCounter] = *sdBoxData;
 		sdBoxCounter++;
@@ -956,7 +798,7 @@ void World::TransferPerFrame(float deltaTime) {
 
 void World::TransferEmitterSphere() {
 	uint32_t emitterSphereCounter = 0;
-	registry_->ForEach<EmitterSphere>([&](uint32_t entity, EmitterSphere *emitterSphere) {
+	registry_->ForEach<EmitterSphere>([&](Entity entity, EmitterSphere *emitterSphere) {
 		constantBuffers_[static_cast<size_t>(ConstantBufferType::kEmitterSphere)]->CopyData(emitterSphere, sizeof(EmitterSphere), emitterSphereCounter);
 		emitterSphereCounter++;
 		}, exclude<Disabled>());
@@ -964,7 +806,7 @@ void World::TransferEmitterSphere() {
 
 void World::TransferFootprint() {
 	ZeroMemory(footprintData_, sizeof(FootprintForGPU) * kMaxFootprint);
-	registry_->ForEach<Footprint, Collision::Sphere>([&](uint32_t entity, Footprint *footprint, Collision::Sphere *sphere) {
+	registry_->ForEach<Footprint, Collision::Sphere>([&](Entity entity, Footprint *footprint, Collision::Sphere *sphere) {
 		footprintData_[footprint->id].worldPos = sphere->center;
 		footprintData_[footprint->id].radius = sphere->radius;
 		footprintData_[footprint->id].color = footprint->color;
@@ -973,7 +815,7 @@ void World::TransferFootprint() {
 
 void World::TransferFootprintMap() {
 	uint32_t footprintMapCounter = 0;
-	registry_->ForEach<FootprintMap>([&](uint32_t entity, FootprintMap *footprintMap) {
+	registry_->ForEach<FootprintMap>([&](Entity entity, FootprintMap *footprintMap) {
 		constantBuffers_[static_cast<size_t>(ConstantBufferType::kFootprintMap)]->CopyData(footprintMap, sizeof(FootprintMap), footprintMapCounter);
 		footprintMapCounter++;
 		}, exclude<Disabled>());

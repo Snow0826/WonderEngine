@@ -9,18 +9,18 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void DebugCamera::Initialize(uint32_t cameraEntity) {
+void DebugCamera::Initialize(Entity cameraEntity) {
 	cameraEntity_ = cameraEntity;
-	QuaternionTransform *transform = registry_->GetComponent<QuaternionTransform>(cameraEntity_);
-	if (transform) {
-		resetPosition_ = transform->translate;
+	if (auto *quaternionTransform = registry_->GetComponent<QuaternionTransform>(cameraEntity_)) {
+		resetPosition_ = quaternionTransform->translate;
 	}
 	Reset();
 }
 
 void DebugCamera::Update() {
-	QuaternionTransform *transform = registry_->GetComponent<QuaternionTransform>(cameraEntity_);
-	if (!transform) {
+	auto *quaternionTransform = registry_->GetComponent<QuaternionTransform>(cameraEntity_);
+	auto *commonTransform = registry_->GetComponent<CommonTransform>(cameraEntity_);
+	if (!quaternionTransform || !commonTransform) {
 		return;
 	}
 
@@ -49,23 +49,24 @@ void DebugCamera::Update() {
 	sphericalPosition_.x = std::max(sphericalPosition_.x, 1.0f); // 最小距離制限
 
 	// カメラの位置を更新
-	transform->translate = targetPosition_ + ToCartesian(sphericalPosition_);
+	quaternionTransform->translate = targetPosition_ + ToCartesian(sphericalPosition_);
 
 	// カメラの回転を更新
-	transform->rotateMatrix = LookAt(transform->translate, targetPosition_, { .y = 1.0f });
+	commonTransform->rotateMatrix = LookAt(quaternionTransform->translate, targetPosition_, { .y = 1.0f });
 
 	// 変換フラグを立てる
 	TransformSystem transformSystem{ registry_ };
-	transformSystem.MarkDirty(cameraEntity_);
+	registry_->AddComponent(cameraEntity_, DirtyTransform{});
 }
 
 void DebugCamera::Reset() {
 	targetPosition_ = { 0.0f, 0.0f, 0.0f };
-	QuaternionTransform *transform = registry_->GetComponent<QuaternionTransform>(cameraEntity_);
-	if (transform) {
-		transform->translate = resetPosition_;
-		transform->rotateMatrix = LookAt(transform->translate, targetPosition_, { .y = 1.0f });
-		sphericalPosition_ = ToSpherical(transform->translate);
+	auto *quaternionTransform = registry_->GetComponent<QuaternionTransform>(cameraEntity_);
+	auto *commonTransform = registry_->GetComponent<CommonTransform>(cameraEntity_);
+	if (quaternionTransform && commonTransform) {
+		quaternionTransform->translate = resetPosition_;
+		commonTransform->rotateMatrix = LookAt(quaternionTransform->translate, targetPosition_, { .y = 1.0f });
+		sphericalPosition_ = ToSpherical(quaternionTransform->translate);
 	}
 }
 

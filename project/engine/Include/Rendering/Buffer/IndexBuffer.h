@@ -26,7 +26,7 @@ public:
 
 	/// @brief インデックス数を取得する
 	/// @return インデックス数
-	UINT GetIndices() const { return static_cast<UINT>(indices_); }
+	uint32_t GetIndices() const { return static_cast<uint32_t>(indices_); }
 
 private:
 	std::unique_ptr<Resource> resource_ = nullptr;	// リソース

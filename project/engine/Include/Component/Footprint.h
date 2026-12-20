@@ -2,6 +2,7 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include <vector>
+#include <Entity.h>
 
 /// @brief フットプリント
 struct Footprint final {
@@ -24,11 +25,11 @@ public:
 	/// @brief フットプリントの作成
 	/// @param entity エンティティ
 	/// @param color 色
-	Footprint CreateFootprint(uint32_t entity, const Vector4 &color = {});
+	Footprint CreateFootprint(Entity entity, const Vector4 &color = {});
 
 	/// @brief フットプリントの削除
 	/// @param entity エンティティ
-	void RemoveFootprint(uint32_t entity);
+	void RemoveFootprint(Entity entity);
 
 	/// @brief 一度きりのフットプリントの削除
 	void RemoveOnceFootprint();
@@ -41,8 +42,8 @@ public:
 	uint32_t GetCurrentIndex() const { return static_cast<uint32_t>(entities_.size()); }
 
 private:
-	Registry *registry_ = nullptr;		// レジストリ
-	std::vector<uint32_t> entities_;	// インデックスからエンティティへのマッピング
+	Registry *registry_ = nullptr;	// レジストリ
+	std::vector<Entity> entities_;	// インデックスからエンティティへのマッピング
 };
 
 /// @brief フットプリントインスペクター
@@ -54,7 +55,7 @@ public:
 
 	/// @brief フットプリントインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

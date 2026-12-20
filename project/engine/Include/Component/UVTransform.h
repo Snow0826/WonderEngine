@@ -1,5 +1,6 @@
 #pragma once
 #include "Vector3.h"
+#include <Entity.h>
 
 /// @brief UV変換データ
 struct UVTransform final {
@@ -19,7 +20,7 @@ public:
 
 	/// @brief UV変換データインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

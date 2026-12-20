@@ -2,6 +2,7 @@
 #include "EntityComponentSystem.h"
 #include "SelectionContext.h"
 #include "Transform.h"
+#include "EntityName.h"
 #include <string>
 
 #ifdef USE_IMGUI
@@ -16,11 +17,21 @@ void HierarchyWindow::Draw() {
 
 	// ウィンドウの描画
 	if (ImGui::Begin("Hierarchy", &isOpen_)) {
-		for (uint32_t e = 0; e < registry_->GetEntityCount(); ++e) {
-			auto relationship = registry_->GetComponent<Relationship>(e);
-			if (!relationship || relationship->parent == std::numeric_limits<uint32_t>::max()) {
-				DrawEntity(e);
+		for (Entity entity : registry_->GetAllAliveEntities()) {
+			auto relationship = registry_->GetComponent<Relationship>(entity);
+			if (!relationship || relationship->parent == std::numeric_limits<Entity>::max()) {
+				DrawEntity(entity);
 			}
+		}
+
+		if (destroyEntity_ != std::numeric_limits<Entity>::max()) {
+			registry_->DestroyEntity(destroyEntity_);
+			destroyEntity_ = std::numeric_limits<Entity>::max();
+		}
+
+		if (ImGui::Button("Create Entity")) {
+			Entity entity = registry_->GenerateEntity();
+			registry_->AddComponent(entity, EntityName{ .value = "Entity" + std::to_string(entity) });
 		}
 	}
 	ImGui::End();
@@ -33,7 +44,7 @@ void HierarchyWindow::Edit() {
 #endif // USE_IMGUI
 }
 
-void HierarchyWindow::DrawEntity([[maybe_unused]] uint32_t entity) {
+void HierarchyWindow::DrawEntity([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	// ImGuiのツリーノードのフラグを設定
 	ImGuiTreeNodeFlags flags = 0;
@@ -44,22 +55,30 @@ void HierarchyWindow::DrawEntity([[maybe_unused]] uint32_t entity) {
 
 	// ツリーノードの描画
 	bool open = false;
-	auto name = registry_->GetComponent<Name>(entity);
+	auto name = registry_->GetComponent<EntityName>(entity);
 	if (name && !name->value.empty()) {
 		open = ImGui::TreeNodeEx(name->value.c_str(), flags);
 	} else {
 		open = ImGui::TreeNodeEx(("Entity " + std::to_string(entity)).c_str(), flags);
 	}
 
+	if (ImGui::BeginPopupContextItem()) {
+		if (ImGui::MenuItem("Delete Entity")) {
+			destroyEntity_ = entity;
+		}
+		ImGui::EndPopup();
+	}
+
 	// エンティティがクリックされた場合、選択コンテキストを更新
 	if (ImGui::IsWindowFocused() && ImGui::IsItemClicked()) {
 		selection_->selectedEntity = entity;
+		flags |= ImGuiTreeNodeFlags_Selected;
 	}
 
 	// 子エンティティの描画
 	if (open) {
 		if (relationship) {
-			for (uint32_t child : relationship->children) {
+			for (Entity child : relationship->children) {
 				DrawEntity(child);
 			}
 		}

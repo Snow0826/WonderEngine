@@ -1,5 +1,6 @@
 #pragma once
 #include "Vector4.h"
+#include <Entity.h>
 #include <string>
 
 class Registry;
@@ -47,7 +48,7 @@ public:
 private:
 	Registry *registry_ = nullptr;				// レジストリ
 	SpriteManager *spriteManager_ = nullptr;	// スプライトマネージャー
-	uint32_t entity_ = 0;						// エンティティ
+	Entity entity_ = 0;							// エンティティ
 	Status status_ = Status::None;				// 現在のフェードの状態
 	float duration_ = 0.0f;						// フェードの継続時間
 	float counter_ = 0.0f;						// フェードの経過時間

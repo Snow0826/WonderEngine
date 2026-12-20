@@ -39,6 +39,26 @@ struct Material
     float environmentCoefficient;
 };
 
+struct LeafInfo
+{
+    float uvScaleX;
+    float2 tipA;
+    float2 tipB;
+    float2 upperControlA;
+    float2 upperControlB;
+    float2 lowerControlA;
+    float2 lowerControlB;
+    float2 veinA;
+    float2 veinB;
+    float2 veinControlA;
+    float2 veinControlB;
+    float minVeinWidth;
+    float maxVeinWidth;
+    float3 leafColorA;
+    float3 leafColorB;
+    float3 veinColor;
+};
+
 struct PointLight
 {
     float4 color;
@@ -61,10 +81,11 @@ struct SpotLight
 };
 
 StructuredBuffer<Material> gMaterial : register(t0);
-StructuredBuffer<PointLight> gPointLight : register(t1);
-StructuredBuffer<SpotLight> gSpotLight : register(t2);
-TextureCube<float4> gEnvironmentMap : register(t3);
-Texture2D<float4> gTextures[] : register(t4);
+StructuredBuffer<LeafInfo> gLeaf : register(t1);
+StructuredBuffer<PointLight> gPointLight : register(t2);
+StructuredBuffer<SpotLight> gSpotLight : register(t3);
+TextureCube<float4> gEnvironmentMap : register(t4);
+Texture2D<float4> gTextures[] : register(t5);
 SamplerState gSampler : register(s0);
 SamplerState gSamplerMip0 : register(s1);
 
@@ -88,29 +109,23 @@ PixelShaderOutput main(VertexShaderOutput input)
     }
     
     PixelShaderOutput output;
+    LeafInfo leaf = gLeaf[input.leafInfoIndex];
     float2 texcoord = input.texcoord - float2(0.5f, 0.5f);
-    texcoord.x *= 0.72f;
+    texcoord.x *= leaf.uvScaleX;
     texcoord += float2(0.5f, 0.5f);
-    
-    const float2 tipA = float2(0.08f, 0.5f);
-    const float2 tipB = float2(0.92f, 0.5f);
-    const float2 upperControlA = float2(0.30f, 0.10f);
-    const float2 upperControlB = float2(0.70f, 0.10f);
-    const float2 lowerControlA = float2(0.30f, 0.90f);
-    const float2 lowerControlB = float2(0.70f, 0.90f);
     
     float distanceToEdge = 1.0f;
     float upperY = 0.5f;
     float lowerY = 0.5f;
     float closestX = 1.0f;
-    float2 previousUpper = tipA;
-    float2 previousLower = tipA;
+    float2 previousUpper = leaf.tipA;
+    float2 previousLower = leaf.tipA;
     [unroll]
     for (int i = 1; i <= 32; ++i)
     {
         float t = (float) i / 32.0f;
-        float2 upper = Bezier(tipA, upperControlA, upperControlB, tipB, t);
-        float2 lower = Bezier(tipA, lowerControlA, lowerControlB, tipB, t);
+        float2 upper = Bezier(leaf.tipA, leaf.upperControlA, leaf.upperControlB, leaf.tipB, t);
+        float2 lower = Bezier(leaf.tipA, leaf.lowerControlA, leaf.lowerControlB, leaf.tipB, t);
         distanceToEdge = min(distanceToEdge, DistanceToSegment(texcoord, previousUpper, upper));
         distanceToEdge = min(distanceToEdge, DistanceToSegment(texcoord, previousLower, lower));
         previousUpper = upper;
@@ -125,15 +140,15 @@ PixelShaderOutput main(VertexShaderOutput input)
         }
     }
     
-    bool inside = texcoord.x >= tipA.x && texcoord.x <= tipB.x && texcoord.y >= upperY && texcoord.y <= lowerY;
+    bool inside = texcoord.x >= leaf.tipA.x && texcoord.x <= leaf.tipB.x && texcoord.y >= upperY && texcoord.y <= lowerY;
     float signedDistance = inside ? distanceToEdge : -distanceToEdge;
     float antialias = max(fwidth(signedDistance), 1.0e-4f);
     float coverage = smoothstep(-antialias, antialias, signedDistance);
-    float veinX = Bezier(float2(tipA.x, 0.5f), float2(0.34f, 0.47f), float2(0.66f, 0.53f), float2(tipB.x, 0.5f), saturate((texcoord.x - tipA.x) / (tipB.x - tipA.x))).y;
-    float veinWidth = lerp(0.012f, 0.003f, abs(texcoord.x - 0.5f) * 2.0f);
+    float veinX = Bezier(leaf.veinA, leaf.veinControlA, leaf.veinControlB, leaf.veinB, saturate((texcoord.x - leaf.tipA.x) / (leaf.tipB.x - leaf.tipA.x))).y;
+    float veinWidth = lerp(leaf.maxVeinWidth, leaf.minVeinWidth, abs(texcoord.x - 0.5f) * 2.0f);
     float vein = (1.0f - smoothstep(veinWidth, veinWidth + antialias, abs(texcoord.y - veinX))) * coverage;
-    float3 leafColor = lerp(float3(0.1f, 0.42f, 0.12f), float3(0.24f, 0.68f, 0.2f), saturate(texcoord.y));
-    leafColor = lerp(leafColor, float3(0.58f, 0.78f, 0.3f), vein * 0.65f);
+    float3 leafColor = lerp(leaf.leafColorA, leaf.leafColorB, saturate(texcoord.y));
+    leafColor = lerp(leafColor, leaf.veinColor, vein * 0.65f);
     
     if (material.enableFlipV != 0)
     {

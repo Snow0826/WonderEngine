@@ -1,15 +1,19 @@
 #include "SceneManager.h"
 #include "GameScene.h"
+#include "TestScene.h"
 #include "Renderer.h"
 #include "World.h"
-#include "GPUDataPool.h"
+#include "GPUDataIndexPool.h"
 #include "Audio.h"
 #include "Texture.h"
 #include "SkinCluster.h"
 #include "Model.h"
 #include "Particle.h"
 #include "Material.h"
+#include "LeafInfo.h"
 #include "InstanceData.h"
+#include "DrawMeshData.h"
+#include "CullingObjectData.h"
 #include "CPUTimer.h"
 #include "Logger.h"
 #include <cassert>
@@ -86,12 +90,18 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 
 	// GPUデータプール群の生成
 	timer.Begin();
-	constexpr uint32_t kMaxTransform = 3000000;	// 最大変換データ数
-	constexpr uint32_t kMaxMaterial = 10;		// 最大マテリアル数
+	constexpr uint32_t kMaxTransform = 12000000;	// 最大変換データ数
+	constexpr uint32_t kMaxMaterial = 10;			// 最大マテリアル数
+	constexpr uint32_t kMaxVertices = 1000000;		// 最大頂点数
 	gpuDataPools_ = std::make_unique<GPUDataPools>();
-	gpuDataPools_->transformDataPool = std::make_unique<GPUDataPool<TransformData>>(device, kMaxTransform, "Transform", *logStream);
-	gpuDataPools_->materialPool = std::make_unique<GPUDataPool<Material>>(device, kMaxMaterial, "Material", *logStream);
-	gpuDataPools_->instanceDataPool = std::make_unique<GPUDataPool<InstanceData>>(device, world_->GetMaxInstances(), "InstanceData", *logStream);
+	gpuDataPools_->transformDataPool = std::make_unique<GPUDataIndexPool<TransformData>>(device, kMaxTransform, "Transform", *logStream);
+	gpuDataPools_->materialPool = std::make_unique<GPUDataIndexPool<MaterialForGPU>>(device, kMaxMaterial, "Material", *logStream);
+	gpuDataPools_->leafInfoPool = std::make_unique<GPUDataIndexPool<LeafInfoForGPU>>(device, kMaxMaterial, "LeafInfo", *logStream);
+	gpuDataPools_->instanceDataPool = std::make_unique<GPUDataIndexPool<InstanceDataForGPU>>(device, world_->GetMaxInstances(), "InstanceData", *logStream);
+	gpuDataPools_->meshInfoForAABBPool = std::make_unique<GPUDataIndexPool<MeshInfoForAABB>>(device, world_->GetMaxMeshes(), "MeshInfoForAABB", *logStream);
+	gpuDataPools_->drawMeshDataPool = std::make_unique<GPUDataIndexPool<DrawMeshData>>(device, world_->GetMaxMeshes(), "DrawMeshData", *logStream);
+	gpuDataPools_->cullingObjectDataPool = std::make_unique<GPUDataIndexPool<CullingObjectData>>(device, world_->GetMaxObject(), "CullingObjectData", *logStream);
+	gpuDataPools_->vertexDataForAABBPool = std::make_unique<GPUDataRangePool<VertexDataForAABB>>(device, kMaxVertices, "VertexDataForAABB", *logStream);
 	renderer_->SetGPUDataPools(gpuDataPools_.get());
 	timer.End();
 	Logger::Log(*logStream_, "Created GPUDataPools: " + std::to_string(timer.GetMs()) + " ms\n");

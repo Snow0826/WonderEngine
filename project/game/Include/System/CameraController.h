@@ -1,5 +1,6 @@
 #pragma once
 #include <Vector3.h>
+#include <Entity.h>
 
 class Registry;
 class Input;
@@ -15,7 +16,7 @@ public:
 	/// @brief 初期化
 	/// @param cameraEntity カメラエンティティ
 	/// @param targetEntity カメラの対象エンティティ
-	void Initialize(uint32_t cameraEntity, uint32_t targetEntity);
+	void Initialize(Entity cameraEntity, Entity targetEntity);
 
 	/// @brief 更新
 	void Update();
@@ -23,8 +24,8 @@ public:
 private:
 	Registry *registry_ = nullptr;	// レジストリ
 	Input *input_ = nullptr;		// インプット
-	uint32_t cameraEntity_ = 0;		// カメラエンティティ
-	uint32_t targetEntity_ = 0;		// カメラの対象エンティティ
+	Entity cameraEntity_ = 0;		// カメラエンティティ
+	Entity targetEntity_ = 0;		// カメラの対象エンティティ
 	Vector3 sphericalPosition_;		// カメラの球面座標
 	Vector3 targetPosition_;        // カメラの対象位置
 };

@@ -430,32 +430,57 @@ void MeshManager::CreateBranch(const std::string &meshName, const BranchMesh &br
 }
 
 void MeshManager::Draw(const std::string &meshName, uint32_t instanceCount) const {
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView = meshBuffers_.at(meshName)->vertexBuffer->GetVertexBufferView();
-	D3D12_INDEX_BUFFER_VIEW indexBufferView = meshBuffers_.at(meshName)->indexBuffer->GetIndexBufferView();
-	UINT indexCount = meshBuffers_.at(meshName)->indexBuffer->GetIndices();
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return;
+	}
+
+	D3D12_VERTEX_BUFFER_VIEW vertexBufferView = it->second->vertexBuffer->GetVertexBufferView();
+	D3D12_INDEX_BUFFER_VIEW indexBufferView = it->second->indexBuffer->GetIndexBufferView();
+	UINT indexCount = it->second->indexBuffer->GetIndices();
 	device_->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView);	// VBVの設定
 	device_->GetCommandList()->IASetIndexBuffer(&indexBufferView);	// IBVの設定
 	device_->GetCommandList()->DrawIndexedInstanced(indexCount, instanceCount, 0, 0, 0);	// 描画
 }
 
 D3D12_VERTEX_BUFFER_VIEW MeshManager::GetVertexBufferView(const std::string &meshName) const {
-	return meshBuffers_.at(meshName)->vertexBuffer->GetVertexBufferView();
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return D3D12_VERTEX_BUFFER_VIEW{}; // 空のビューを返す
+	}
+	return it->second->vertexBuffer->GetVertexBufferView();
 }
 
 D3D12_INDEX_BUFFER_VIEW MeshManager::GetIndexBufferView(const std::string &meshName) const {
-	return meshBuffers_.at(meshName)->indexBuffer->GetIndexBufferView();
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return D3D12_INDEX_BUFFER_VIEW{}; // 空のビューを返す
+	}
+	return it->second->indexBuffer->GetIndexBufferView();
 }
 
 VertexData *MeshManager::GetVertexData(const std::string &meshName) const {
-	return meshBuffers_.at(meshName)->vertexBuffer->GetVertexData();
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return nullptr; // nullptrを返す
+	}
+	return it->second->vertexBuffer->GetVertexData();
 }
 
-size_t MeshManager::GetVertexCount(const std::string &meshName) const {
-	return meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
+uint32_t MeshManager::GetVertexCount(const std::string &meshName) const {
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return 0; // 0を返す
+	}
+	return it->second->vertexBuffer->GetVertices();
 }
 
-UINT MeshManager::GetIndexCount(const std::string &meshName) const {
-	return meshBuffers_.at(meshName)->indexBuffer->GetIndices();
+uint32_t MeshManager::GetIndexCount(const std::string &meshName) const {
+	auto it = meshBuffers_.find(meshName);
+	if (it == meshBuffers_.end()) {
+		return 0; // 0を返す
+	}
+	return it->second->indexBuffer->GetIndices();
 }
 
 Mesh MeshManager::ReIndexMesh(const Mesh &mesh) {
@@ -481,11 +506,11 @@ Mesh MeshManager::ReIndexMesh(const Mesh &mesh) {
 
 Collision::Sphere MeshManager::CreateLocalSphere(const std::string &meshName) {
 	VertexData *vertexData = meshBuffers_.at(meshName)->vertexBuffer->GetVertexData();
-	size_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
+	uint32_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
 
 	// 中心点の計算
 	Vector3 center = { 0.0f, 0.0f, 0.0f };
-	for (size_t i = 0; i < vertices; ++i) {
+	for (uint32_t i = 0; i < vertices; ++i) {
 		center.x += vertexData[i].position.x;
 		center.y += vertexData[i].position.y;
 		center.z += vertexData[i].position.z;
@@ -494,7 +519,7 @@ Collision::Sphere MeshManager::CreateLocalSphere(const std::string &meshName) {
 
 	// 半径の計算
 	float radius = 0.0f;
-	for (size_t i = 0; i < vertices; ++i) {
+	for (uint32_t i = 0; i < vertices; ++i) {
 		float distance = center.distanceFrom({ vertexData[i].position.x, vertexData[i].position.y, vertexData[i].position.z });
 		radius = std::max(radius, distance);
 	}
@@ -509,14 +534,14 @@ Collision::Sphere MeshManager::CreateLocalSphere(const std::string &meshName) {
 
 Collision::AABB MeshManager::CreateLocalAABB(const std::string &meshName) {
 	VertexData *vertexData = meshBuffers_.at(meshName)->vertexBuffer->GetVertexData();
-	size_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
+	uint32_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
 
 	Collision::AABB aabb = {
 		.min = { vertexData[0].position.x, vertexData[0].position.y, vertexData[0].position.z },
 		.max = aabb.min
 	};
 
-	for (size_t i = 0; i < vertices; ++i) {
+	for (uint32_t i = 0; i < vertices; ++i) {
 		aabb.min.x = std::min(aabb.min.x, vertexData[i].position.x);
 		aabb.min.y = std::min(aabb.min.y, vertexData[i].position.y);
 		aabb.min.z = std::min(aabb.min.z, vertexData[i].position.z);
@@ -529,11 +554,11 @@ Collision::AABB MeshManager::CreateLocalAABB(const std::string &meshName) {
 
 Collision::OBB MeshManager::CreateLocalOBB(const std::string &meshName) {
 	VertexData *vertexData = meshBuffers_.at(meshName)->vertexBuffer->GetVertexData();
-	size_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
+	uint32_t vertices = meshBuffers_.at(meshName)->vertexBuffer->GetVertices();
 
 	// 中心点の計算
 	Vector3 center = { 0.0f, 0.0f, 0.0f };
-	for (size_t i = 0; i < vertices; ++i) {
+	for (uint32_t i = 0; i < vertices; ++i) {
 		center.x += vertexData[i].position.x;
 		center.y += vertexData[i].position.y;
 		center.z += vertexData[i].position.z;
@@ -548,7 +573,7 @@ Collision::OBB MeshManager::CreateLocalOBB(const std::string &meshName) {
 
 	// 各軸方向の半分の長さの計算
 	Vector3 size = { 0.0f, 0.0f, 0.0f };
-	for (size_t i = 0; i < vertices; ++i) {
+	for (uint32_t i = 0; i < vertices; ++i) {
 		Vector3 relativePos = {
 			vertexData[i].position.x - center.x,
 			vertexData[i].position.y - center.y,

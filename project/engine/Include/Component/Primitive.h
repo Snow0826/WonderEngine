@@ -1,5 +1,6 @@
 #pragma once
 #include "Collision.h"
+#include <Entity.h>
 #include <string>
 #include <vector>
 
@@ -83,7 +84,7 @@ public:
 
 	/// @brief プリミティブインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;			// レジストリ

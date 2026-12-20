@@ -1,7 +1,10 @@
 #pragma once
 #include <Vector2.h>
+#include <Entity.h>
 
 class Registry;
+class ModelManager;
+class MeshManager;
 class FootprintManager;
 struct GPUDataPools;
 
@@ -10,14 +13,18 @@ class Player {
 public:
 	/// @brief コンストラクタ
 	/// @param registry レジストリ
+	/// @param modelManager モデルマネージャー
+	/// @param meshManager メッシュマネージャー
 	/// @param instanceAllocator インスタンスアロケータ
 	/// @param footprintManager フットプリントマネージャー
 	/// @param gpuDataPools GPUデータプール
-	Player(Registry *registry, FootprintManager *footprintManager, GPUDataPools *gpuDataPools) : registry_(registry), footprintManager_(footprintManager), gpuDataPools_(gpuDataPools) {}
+	Player(Registry *registry, ModelManager *modelManager, MeshManager *meshManager, FootprintManager *footprintManager, GPUDataPools *gpuDataPools)
+		: registry_(registry), modelManager_(modelManager), meshManager_(meshManager), footprintManager_(footprintManager), gpuDataPools_(gpuDataPools) {
+	}
 
 	/// @brief 初期化
 	/// @param materialEntity マテリアルエンティティ
-	void Initialize(uint32_t materialEntity);
+	void Initialize(Entity materialEntity);
 
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
@@ -33,17 +40,19 @@ public:
 
 	/// @brief カメラエンティティの設定
 	/// @param cameraEntity カメラエンティティ
-	void SetCameraEntity(uint32_t cameraEntity) { cameraEntity_ = cameraEntity; }
+	void SetCameraEntity(Entity cameraEntity) { cameraEntity_ = cameraEntity; }
 
 	/// @brief エンティティIDの取得
 	/// @return エンティティID
-	uint32_t GetEntity() const { return entity_; }
+	Entity GetEntity() const { return entity_; }
 
 private:
-	Registry *registry_ = nullptr;						// レジストリ
-	FootprintManager *footprintManager_ = nullptr;		// フットプリントマネージャー
-	GPUDataPools *gpuDataPools_ = nullptr;				// GPUデータプール
-	uint32_t entity_ = 0;								// プレイヤーのエンティティID
-	uint32_t cameraEntity_ = 0;							// カメラのエンティティID
-	Vector2 move_ = { 0.0f, 0.0f };						// 移動方向
+	Registry *registry_ = nullptr;					// レジストリ
+	ModelManager *modelManager_ = nullptr;			// モデルマネージャー
+	MeshManager *meshManager_ = nullptr;			// メッシュマネージャー
+	FootprintManager *footprintManager_ = nullptr;	// フットプリントマネージャー
+	GPUDataPools *gpuDataPools_ = nullptr;			// GPUデータプール
+	Entity entity_ = 0;								// プレイヤーのエンティティID
+	Entity cameraEntity_ = 0;						// カメラのエンティティID
+	Vector2 move_ = { 0.0f, 0.0f };					// 移動方向
 };

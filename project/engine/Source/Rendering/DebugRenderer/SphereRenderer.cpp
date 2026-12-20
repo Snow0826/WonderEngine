@@ -9,17 +9,16 @@
 
 void SphereRenderSystem::Update() {
 #ifdef DRAW_LINE
-	registry_->ForEach<Collision::Sphere, SphereRenderer>([&](uint32_t entity, Collision::Sphere *sphere, SphereRenderer *sphereRenderer) {
+	registry_->ForEach<Collision::Sphere, SphereRenderer>([&](Entity entity, Collision::Sphere *sphere, SphereRenderer *sphereRenderer) {
 		debugRenderer_->AddSphere(*sphere);
 		}, exclude<Disabled>());
 #endif // DRAW_LINE
 }
 
-void SphereInspector::Draw([[maybe_unused]] uint32_t entity) {
+void SphereInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Sphere")) {
-		Collision::Sphere *sphere = registry_->GetComponent<Collision::Sphere>(entity);
-		if (sphere) {
+		if (auto sphere = registry_->GetComponent<Collision::Sphere>(entity)) {
 			ImGui::DragFloat3("Center", &sphere->center.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat("Radius", &sphere->radius, 0.01f, 0.0f, std::numeric_limits<float>::max());
 		}

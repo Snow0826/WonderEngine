@@ -17,10 +17,9 @@ namespace {
 	};
 }
 
-void BlendModeInspector::Draw([[maybe_unused]] uint32_t entity) {
+void BlendModeInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
-	BlendMode *blendMode = registry_->GetComponent<BlendMode>(entity);
-	if (blendMode) {
+	if (auto blendMode = registry_->GetComponent<BlendMode>(entity)) {
 		if (ImGui::BeginCombo("BlendMode", blendModeNames[static_cast<size_t>(*blendMode)].c_str())) {
 			for (size_t i = 0; i < blendModeNames.size(); i++) {
 				bool selected = (blendModeNames[i] == blendModeNames[static_cast<size_t>(*blendMode)]);

@@ -11,18 +11,6 @@
 #include <memory>
 #include <d3d12.h>
 
-/// @brief AABB用のメッシュ情報
-struct MeshInfoForAABB final {
-	uint32_t vertexOffset = 0;	// 頂点オフセット
-	uint32_t vertexCount = 0;	// 頂点数
-	uint32_t aabbIndex = 0;		// AABBインデックス
-};
-
-/// @brief AABB用の頂点データ
-struct VertexDataForAABB final {
-	Vector4 position;	// 位置
-};
-
 /// @brief uint型4要素ベクトル
 struct Uint4 final {
 	uint32_t x = 0;
@@ -57,57 +45,8 @@ struct IndirectCommand final {
 };
 #pragma pack(pop)
 
-/// @brief カリングメッシュデータ(GPU)
-struct CullingMeshData final {
-	MeshType meshType;		// メッシュタイプ
-	BlendMode blendMode;	// ブレンドモード
-	uint32_t meshIndex = 0;	// メッシュインデックス
-};
-
-/// @brief カリングサブオブジェクトデータ(GPU)
-struct CullingSubObjectData final {
-	CullingMeshData cullingMeshData;	// カリングメッシュデータ
-	uint32_t instanceOffset;	// インスタンスオフセット
-	uint32_t instanceCount;		// インスタンス数
-};
-
-/// @brief カリングオブジェクトデータ(GPU)
-struct CullingObjectData final {
-	Vector3 scale = { 1.0f, 1.0f, 1.0f };	// スケール
-	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
-	Vector3 translate = { 0.0f, 0.0f, 0.0f };	// 平行移動
-	CullingMeshData cullingMeshData;	// カリングメッシュデータ
-	uint32_t instanceIndex = 0;	// インスタンスインデックス
-	uint32_t useCulling = 0;	// カリングを使用するか
-	uint32_t hasSubObject = 0;	// サブオブジェクトを持つか
-	CullingSubObjectData cullingSubObjectData;	// カリングサブオブジェクトデータ
-};
-
 /// @brief カリングを使用するかのフラグ
 struct UseCulling final {};
-
-/// @brief オブジェクトハンドル
-struct ObjectHandle final {
-	uint32_t value = 0;	// 値
-};
-
-/// @brief サブオブジェクトデータ
-struct SubObjectData final {
-	uint32_t parentEntity = 0;	// 親エンティティ
-	uint32_t instanceCount = 0;	// インスタンス数
-};
-
-/// @brief 間接コマンド用メッシュデータ(GPU)
-#pragma pack(push, 1)
-struct IndirectCommandMeshData final {
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView;	// 頂点バッファビュー
-	D3D12_INDEX_BUFFER_VIEW indexBufferView;	// インデックスバッファビュー
-	uint32_t indexCount = 0;					// インデックス数
-};
-#pragma pack(pop)
-
-/// @brief 間接コマンド用データが変更されたフラグ
-struct DirtyIndirectCommandData final {};
 
 /// @brief サブオブジェクト用集計状態データ(GPU)
 struct SubObjectState final {
@@ -274,10 +213,6 @@ enum class StructuredBufferType {
 	kSpotLight,						// スポットライト
 	kSdSphereData,					// 球状SDFデータ
 	kSdBoxData,						// ボックスSDFデータ
-	kMeshInfoForAABB,				// AABB用のメッシュ情報
-	kVertexDataForAABB,				// AABB用の頂点データ
-	kCullingObjectData,				// カリングオブジェクトデータ
-	kIndirectCommandMeshData,		// 間接コマンド用メッシュデータ
 	kFootprint,						// フットプリント
 	kCountOfStructuredBufferType	// 構造化バッファの種類の数
 };
@@ -309,9 +244,6 @@ public:
 	/// @brief デストラクタ
 	~World();
 
-	/// @brief 初期化
-	void Initialize();
-
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
 	void Update(float deltaTime);
@@ -331,9 +263,17 @@ public:
 	/// @param size データの大きさ
 	void CopyLineData(const Rendering::Line *data, size_t size);
 
+	/// @brief 最大オブジェクト数を取得
+	/// @return 最大オブジェクト数
+	constexpr uint32_t GetMaxObject() const { return kMaxObject; }
+
 	/// @brief 最大インスタンス数を取得
 	/// @return 最大インスタンス数
 	constexpr uint32_t GetMaxInstances() const { return kMaxInstances; }
+
+	/// @brief 最大メッシュ数を取得
+	/// @return 最大メッシュ数
+	constexpr uint32_t GetMaxMeshes() const { return kMaxMeshes; }
 
 	/// @brief キューあたりの最大コマンド数を取得
 	/// @return キューあたりの最大コマンド数
@@ -387,10 +327,6 @@ public:
 	/// @brief フットプリントマップバッファを取得
 	/// @return フットプリントマップバッファ
 	Resource *GetFootprintMapBuffer() { return footprintMapBuffer_.get(); }
-
-	/// @brief メッシュ数を取得
-	/// @return メッシュ数
-	uint32_t GetMeshCounter() const { return meshCounter_; }
 
 	/// @brief カリング定数データを取得
 	/// @return カリング定数データ
@@ -531,15 +467,16 @@ private:
 	using ConstantBuffers = std::array<std::unique_ptr<ConstantBuffer>, static_cast<size_t>(ConstantBufferType::kCountOfConstantBufferType)>;
 	using StructuredBuffers = std::array<std::unique_ptr<Resource>, static_cast<size_t>(StructuredBufferType::kCountOfStructuredBufferType)>;
 	using StructuredBufferHandles = std::array<uint32_t, static_cast<size_t>(StructuredBufferType::kCountOfStructuredBufferType)>;
+	static inline constexpr uint32_t kMaxPerView = 3;					// 最大ビュー単位データ数
+	static inline constexpr uint32_t kMaxDirectionalLight = 1;			// 最大平行光源数
 	static inline constexpr uint32_t kMaxLine = 65536;					// 最大ライン数
 	static inline constexpr uint32_t kMaxPointLight = 1;				// 最大点光源数
 	static inline constexpr uint32_t kMaxSpotLight = 1;					// 最大スポットライト数
 	static inline constexpr uint32_t kMaxSdBoxData = 1;					// 最大ボックスSDF数
 	static inline constexpr uint32_t kMaxSdSphereData = 1;				// 最大球状SDF数
-	static inline constexpr uint32_t kMaxObject = 10000;				// 最大オブジェクト数
-	static inline constexpr uint32_t kMaxInstances = 3000000;			// 最大インスタンス数
-	static inline constexpr uint32_t kMaxMeshes = 1024;					// 最大メッシュ数
-	static inline constexpr uint32_t kMaxVertices = 1000000;			// 最大頂点数
+	static inline constexpr uint32_t kMaxObject = 3000;					// 最大オブジェクト数
+	static inline constexpr uint32_t kMaxInstances = 12000000;			// 最大インスタンス数
+	static inline constexpr uint32_t kMaxMeshes = 3000;					// 最大メッシュ数
 	static inline constexpr uint32_t kMaxFootprint = 1;					// 最大フットプリント数
 	static inline constexpr uint32_t kMaxCommandPerQueue = 1024;		// コマンドキューあたりの最大コマンド数
 	Registry *registry_ = nullptr;										// レジストリ
@@ -563,9 +500,6 @@ private:
 	std::unique_ptr<Resource> freeListBuffer_ = nullptr;				// フリーリストバッファ
 	std::unique_ptr<Resource> footprintMapBuffer_ = nullptr;			// フットプリントマップバッファ
 	std::unique_ptr<Resource> footprintMapReadbackBuffer_ = nullptr;	// フットプリントマップ読み戻しバッファ
-	uint32_t meshCounter_ = 0;											// メッシュカウンター
-	uint32_t vertexCounter_ = 0;										// 頂点カウンター
-	uint32_t indexCounter_ = 0;											// インデックスカウンター
 	CullingConstantsData cullingConstantsData_;							// カリング定数データ
 	GrayscaleColor grayscaleColor_;										// グレースケールカラー
 	VignetteParam vignetteParam_;										// ビネットパラメータ
@@ -584,10 +518,6 @@ private:
 	Rendering::Line *lineData_ = nullptr;								// ラインデータ
 	PointLight *pointLightData_ = nullptr;								// 点光源データ
 	SpotLight *spotLightData_ = nullptr;								// スポットライトデータ
-	MeshInfoForAABB *meshInfoForAABB_ = nullptr;						// AABB用のメッシュ情報
-	VertexDataForAABB *vertexDataForAABB_ = nullptr;					// AABB用の頂点データ
-	CullingObjectData *cullingObjectData_ = nullptr;					// カリングオブジェクトデータ
-	IndirectCommandMeshData *indirectCommandMeshData_ = nullptr;		// 間接コマンド用メッシュデータ
 	SdSphereData *sdSphereData_ = nullptr;								// 球状SDFデータ
 	SdBoxData *sdBoxData_ = nullptr;									// ボックスSDFデータ
 	uint32_t mipLevels_ = 0;											// ミップレベル数
@@ -631,9 +561,6 @@ private:
 
 	/// @brief モデルカメラの転送
 	void TransferCamera();
-
-	/// @brief 間接コマンドデータの転送
-	void TransferIndirectCommandData();
 
 	/// @brief スカイボックスの転送
 	void TransferSkybox();

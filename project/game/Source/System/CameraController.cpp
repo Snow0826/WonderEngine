@@ -10,7 +10,7 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void CameraController::Initialize(uint32_t cameraEntity, uint32_t targetEntity) {
+void CameraController::Initialize(Entity cameraEntity, Entity targetEntity) {
 	cameraEntity_ = cameraEntity;
 	targetEntity_ = targetEntity;
 
@@ -80,7 +80,7 @@ void CameraController::Update() {
 
 	// 変換フラグを立てる
 	TransformSystem transformSystem{ registry_ };
-	transformSystem.MarkDirty(cameraEntity_);
+	registry_->AddComponent(cameraEntity_, DirtyTransform{});
 
 #ifdef USE_IMGUI
 	ImGui::DragFloat3("CameraSphericalPosition", &sphericalPosition_.x, 0.1f, 0.0f, 0.0f, "%.3f");

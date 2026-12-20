@@ -17,7 +17,7 @@ void GameViewWindow::Draw() {
 	if (ImGui::Begin("GameView", &isOpen_)) {
 		// ゲームビューのアスペクト比を取得する
 		float aspectRatio = 16.0f / 9.0f;
-		registry_->ForEach<Camera, RenderingCamera>([&](uint32_t entity, Camera *camera, RenderingCamera *renderingCamera) {
+		registry_->ForEach<Camera, RenderingCamera>([&](Entity entity, Camera *camera, RenderingCamera *renderingCamera) {
 			aspectRatio = camera->aspectRatio;
 			}, exclude<Disabled>());
 

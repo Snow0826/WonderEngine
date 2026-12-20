@@ -36,6 +36,7 @@ struct Mesh
     VertexBufferView vertexBufferView; // Vertex buffer view for the mesh
     IndexBufferView indexBufferView; // Index buffer view for the mesh
     uint indexCount; // Number of indices in the mesh
+    uint padding; // Padding to align the struct size to 16 bytes
 };
 
 cbuffer Constants : register(b0)

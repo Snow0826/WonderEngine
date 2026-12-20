@@ -14,4 +14,4 @@ TreeConfig MakeTreeConfig(TreeSpecies species);
 /// @brief 指定された樹種の葉の情報を生成する
 /// @param species 樹種
 /// @return 生成された葉の情報
-LeafInfo MakeLeafInfo(TreeSpecies species);
+LeafInfoForCPU MakeLeafInfo(TreeSpecies species);

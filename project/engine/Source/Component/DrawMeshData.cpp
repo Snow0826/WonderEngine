@@ -6,7 +6,7 @@
 #include "Mesh.h"
 
 void DrawMeshDataSystem::TransferDrawMeshData(GPUDataPools &gpuDataPools) {
-	registry_->ForEach<Index<MeshInfoForAABB>, Index<DrawMeshData>, DirtyDrawMeshData>([&](Entity entity, Index<MeshInfoForAABB> *meshInfoAABBIndex, Index<DrawMeshData> *drawMeshDataIndex, DirtyDrawMeshData *dirtyDrawMeshData) {
+	registry_->ForEach<MeshInfoForAABB, DrawMeshData, Index<MeshInfoForAABB>, Index<DrawMeshData>>([&](Entity entity, MeshInfoForAABB *meshInfoForAABB, DrawMeshData *drawMeshData, Index<MeshInfoForAABB> *meshInfoForAABBIndex, Index<DrawMeshData> *drawMeshDataIndex) {
 		std::string meshName;
 		ModelAsset *modelAsset = nullptr;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
@@ -23,21 +23,22 @@ void DrawMeshDataSystem::TransferDrawMeshData(GPUDataPools &gpuDataPools) {
 		if (vertices.empty()) {
 			return;
 		}
-		const uint32_t vertexCount = static_cast<uint32_t>(vertices.size());
-		const MeshInfoForAABB meshInfoForAABB = gpuDataPools.meshInfoForAABBPool->GetData(*meshInfoAABBIndex);
-		Range vertexRange{ .offset = meshInfoForAABB.vertexOffset, .count = meshInfoForAABB.vertexCount };
-		if (meshInfoForAABB.vertexCount != vertexCount) {
-			const Range newRange = gpuDataPools.vertexDataForAABBPool->Allocator(vertices);
-			if (!newRange.IsValid()) {
+
+		const MeshInfoForAABB oldMeshInfoForAABB = gpuDataPools.meshInfoForAABBPool->GetData(*meshInfoForAABBIndex);
+		Range oldVertexRange{ .offset = oldMeshInfoForAABB.vertexOffset, .count = oldMeshInfoForAABB.vertexCount };
+		if (oldMeshInfoForAABB.vertexCount != meshInfoForAABB->vertexCount) {
+			const Range newVertexRange = gpuDataPools.vertexDataForAABBPool->Allocator(vertices);
+			if (!newVertexRange.IsValid()) {
 				return;
 			}
-			gpuDataPools.vertexDataForAABBPool->Free(vertexRange);
-			vertexRange = newRange;
+			gpuDataPools.vertexDataForAABBPool->Free(oldVertexRange);
+			oldVertexRange = newVertexRange;
 		} else {
-			gpuDataPools.vertexDataForAABBPool->Update(vertexRange, vertices);
+			gpuDataPools.vertexDataForAABBPool->Update(oldVertexRange, vertices);
 		}
-		gpuDataPools.meshInfoForAABBPool->Update(*meshInfoAABBIndex, MakeMeshInfoForAABB(meshName, vertexRange.offset, drawMeshDataIndex->value));
-		gpuDataPools.drawMeshDataPool->Update(*drawMeshDataIndex, MakeDrawMeshData(meshName));
+
+		gpuDataPools.meshInfoForAABBPool->Update(*meshInfoForAABBIndex, *meshInfoForAABB);
+		gpuDataPools.drawMeshDataPool->Update(*drawMeshDataIndex, *drawMeshData);
 		}, exclude<Disabled>());
 }
 
@@ -55,10 +56,10 @@ std::vector<VertexDataForAABB> DrawMeshDataSystem::MakeVertexDataForAABB(const s
 	return vertices;
 }
 
-MeshInfoForAABB DrawMeshDataSystem::MakeMeshInfoForAABB(const std::string &meshName, uint32_t vertexOffset, uint32_t aabbIndex) {
+MeshInfoForAABB DrawMeshDataSystem::MakeMeshInfoForAABB(Range vertexRange, uint32_t aabbIndex) {
 	return MeshInfoForAABB{
-		.vertexOffset = vertexOffset,
-		.vertexCount = meshManager_->GetVertexCount(meshName),
+		.vertexOffset = vertexRange.offset,
+		.vertexCount = vertexRange.count,
 		.aabbIndex = aabbIndex
 	};
 }

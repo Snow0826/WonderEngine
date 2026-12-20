@@ -23,6 +23,7 @@
 #include "LeafInfo.h"
 #include "InstanceData.h"
 #include "DrawMeshData.h"
+#include "CullingObjectData.h"
 #include "Model.h"
 #include "Particle.h"
 #include "Sprite.h"
@@ -116,6 +117,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	systems_.leafInfoSystem = std::make_unique<LeafInfoSystem>(registry_.get());
 	systems_.instanceDataSystem = std::make_unique<InstanceDataSystem>(registry_.get());
 	systems_.drawMeshDataSystem = std::make_unique<DrawMeshDataSystem>(registry_.get(), modelManager, meshManager);
+	systems_.cullingObjectDataSystem = std::make_unique<CullingObjectDataSystem>(registry_.get());
 	systems_.cameraSystem = std::make_unique<CameraSystem>(registry_.get());
 	systems_.physicalSystem = std::make_unique<PhysicalSystem>(registry_.get());
 	systems_.collisionSystem = std::make_unique<CollisionSystem>(registry_.get());
@@ -170,9 +172,9 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	componentInspectorRegistry_->RegisterComponent<QuaternionTransform>("QuaternionTransform", [this](Entity entity) { inspectors_.transformInspector->DrawQuaternionTransform(entity); });
 	componentInspectorRegistry_->RegisterComponent<CommonTransform>("CommonTransform", [this](Entity entity) { inspectors_.transformInspector->DrawCommonTransform(entity); });
 	componentInspectorRegistry_->RegisterComponent<UVTransform>("UVTransform", [this](Entity entity) { inspectors_.uvTransformInspector->Draw(entity); });
-	componentInspectorRegistry_->RegisterComponent<Material>("Material", [this](Entity entity) { inspectors_.materialInspector->Draw(entity); });
-	componentInspectorRegistry_->RegisterComponent<LeafInfo>("LeafInfo", [this](Entity entity) { inspectors_.leafInfoInspector->Draw(entity); });
-	componentInspectorRegistry_->RegisterComponent<InstanceData>("InstanceData", [this](Entity entity) { inspectors_.instanceDataInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<MaterialForCPU>("Material", [this](Entity entity) { inspectors_.materialInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<LeafInfoForCPU>("LeafInfo", [this](Entity entity) { inspectors_.leafInfoInspector->Draw(entity); });
+	componentInspectorRegistry_->RegisterComponent<InstanceDataForCPU>("InstanceData", [this](Entity entity) { inspectors_.instanceDataInspector->Draw(entity); });
 	componentInspectorRegistry_->RegisterComponent<Camera>("Camera", [this](Entity entity) { inspectors_.cameraInspector->Draw(entity); });
 	componentInspectorRegistry_->RegisterComponent<DirectionalLight>("DirectionalLight", [this](Entity entity) { inspectors_.directionalLightInspector->Draw(entity); });
 	componentInspectorRegistry_->RegisterComponent<PointLight>("PointLight", [this](Entity entity) { inspectors_.pointLightInspector->Draw(entity); });
@@ -190,10 +192,6 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	componentInspectorRegistry_->RegisterTagComponent<RenderingCamera>("RenderingCamera");
 	componentInspectorRegistry_->RegisterTagComponent<UseCulling>("UseCulling");
 	componentInspectorRegistry_->RegisterTagComponent<DirtyTransform>("DirtyTransform");
-	componentInspectorRegistry_->RegisterTagComponent<DirtyTransformData>("DirtyTransformData");
-	componentInspectorRegistry_->RegisterTagComponent<DirtyMaterial>("DirtyMaterial");
-	componentInspectorRegistry_->RegisterTagComponent<DirtyInstanceData>("DirtyInstanceData");
-	componentInspectorRegistry_->RegisterTagComponent<DirtyDrawMeshData>("DirtyDrawMeshData");
 	componentInspectorRegistry_->RegisterTagComponent<NoCollision>("NoCollision");
 	componentInspectorRegistry_->RegisterTagComponent<AABBRenderer>("AABBRenderer");
 	componentInspectorRegistry_->RegisterTagComponent<SphereRenderer>("SphereRenderer");
@@ -258,9 +256,6 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	debugCamera_ = std::make_unique<DebugCamera>(registry_.get(), input);
 	debugCamera_->Initialize(GetCameraEntity(CameraType::kDebugCamera));
 
-	// ワールドの初期化
-	world->Initialize();
-
 	// GPUデータプールのクリア
 	gpuDataPools->transformDataPool->Clear();
 	gpuDataPools->materialPool->Clear();
@@ -268,6 +263,7 @@ void BaseScene::Initialize(SceneManager *sceneManager) {
 	gpuDataPools->instanceDataPool->Clear();
 	gpuDataPools->drawMeshDataPool->Clear();
 	gpuDataPools->meshInfoForAABBPool->Clear();
+	gpuDataPools->cullingObjectDataPool->Clear();
 	gpuDataPools->vertexDataForAABBPool->Clear();
 
 	// 派生クラスの初期化処理の呼び出し
@@ -397,6 +393,7 @@ void BaseScene::Update(float deltaTime) {
 	systems_.leafInfoSystem->TransferLeafInfo(*gpuDataPools->leafInfoPool);
 	systems_.instanceDataSystem->TransferInstanceData(*gpuDataPools->instanceDataPool);
 	systems_.drawMeshDataSystem->TransferDrawMeshData(*gpuDataPools);
+	systems_.cullingObjectDataSystem->TransferCullingObjectData(*gpuDataPools->cullingObjectDataPool);
 
 	// ワールドの更新
 	world->Update(deltaTime);
@@ -408,8 +405,12 @@ void BaseScene::Update(float deltaTime) {
 void BaseScene::EndFrame() {
 	// DirtyComponentのクリア
 	registry_->ClearComponent<DirtyTransform>();
-	registry_->ClearComponent<DirtyTransformData>();
-	registry_->ClearComponent<DirtyMaterial>();
-	registry_->ClearComponent<DirtyInstanceData>();
-	registry_->ClearComponent<DirtyDrawMeshData>();
+	registry_->ClearComponent<TransformData>();
+	registry_->ClearComponent<MaterialForGPU>();
+	registry_->ClearComponent<LeafInfoForGPU>();
+	registry_->ClearComponent<InstanceDataForGPU>();
+	registry_->ClearComponent<MeshInfoForAABB>();
+	registry_->ClearComponent<DrawMeshData>();
+	registry_->ClearComponent<CullingObjectData>();
+	registry_->ClearComponent<VertexDataForAABB>();
 }

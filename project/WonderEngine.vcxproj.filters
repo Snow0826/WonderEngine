@@ -100,6 +100,7 @@
     <ClCompile Include="engine\Source\Component\LeafInfo.cpp" />
     <ClCompile Include="engine\Source\Component\DrawMeshData.cpp" />
     <ClCompile Include="engine\Source\System\RangeAllocator.cpp" />
+    <ClCompile Include="engine\Source\Component\CullingObjectData.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Scene\SoundHandle.h" />
@@ -218,6 +219,7 @@
     <ClInclude Include="engine\Include\System\RangeAllocator.h" />
     <ClInclude Include="engine\Include\System\GPUDataRangePool.h" />
     <ClInclude Include="engine\Include\System\GPUDataIndexPool.h" />
+    <ClInclude Include="engine\Include\Component\CullingObjectData.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

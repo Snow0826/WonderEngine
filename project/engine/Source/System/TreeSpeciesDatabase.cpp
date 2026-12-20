@@ -117,10 +117,10 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 	return config;
 }
 
-LeafInfo MakeLeafInfo(TreeSpecies species) {
+LeafInfoForCPU MakeLeafInfo(TreeSpecies species) {
 	switch (species) {
 		case TreeSpecies::Zelkova:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.72f,
 				.tipA = { 0.08f, 0.5f },
 				.tipB = { 0.92f, 0.5f },
@@ -134,7 +134,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.66f, 0.53f }
 			};
 		case TreeSpecies::Kunugi:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.82f,
 				.tipA = { 0.06f, 0.5f },
 				.tipB = { 0.94f, 0.5f },
@@ -148,7 +148,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.68f, 0.54f }
 			};
 		case TreeSpecies::Konara:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.76f,
 				.tipA = { 0.07f, 0.5f },
 				.tipB = { 0.93f, 0.5f },
@@ -162,7 +162,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.67f, 0.52f }
 			};
 		case TreeSpecies::Beech:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.88f,
 				.tipA = { 0.05f, 0.5f },
 				.tipB = { 0.95f, 0.5f },
@@ -176,7 +176,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.7f, 0.53f }
 			};
 		case TreeSpecies::Cedar:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.55f,
 				.tipA = { 0.12f, 0.5f },
 				.tipB = { 0.88f, 0.5f },
@@ -190,7 +190,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.62f, 0.51f }
 			};
 		case TreeSpecies::Pine:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.62f,
 				.tipA = { 0.1f, 0.5f },
 				.tipB = { 0.9f, 0.5f },
@@ -204,7 +204,7 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 				.veinControlB = { 0.64f, 0.52f }
 			};
 		case TreeSpecies::Willow:
-			return LeafInfo{
+			return LeafInfoForCPU{
 				.uvScaleX = 0.48f,
 				.tipA = { 0.16f, 0.5f },
 				.tipB = { 0.84f, 0.5f },
@@ -220,5 +220,5 @@ LeafInfo MakeLeafInfo(TreeSpecies species) {
 		default:
 			break;
 	}
-	return LeafInfo{};
+	return LeafInfoForCPU{};
 }

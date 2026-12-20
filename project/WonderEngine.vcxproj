@@ -156,6 +156,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="engine\Source\Component\CullingObjectData.cpp" />
     <ClCompile Include="engine\Source\System\RangeAllocator.cpp" />
     <ClCompile Include="engine\Source\Component\DrawMeshData.cpp" />
     <ClCompile Include="engine\Source\Component\LeafInfo.cpp" />
@@ -264,6 +265,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="game\Source\Scene\TestScene.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="engine\Include\Component\CullingObjectData.h" />
     <ClInclude Include="engine\Include\Component\DrawMeshData.h" />
     <ClInclude Include="engine\Include\Component\EntityName.h" />
     <ClInclude Include="engine\Include\Component\InstanceData.h" />

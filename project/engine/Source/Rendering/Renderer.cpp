@@ -810,12 +810,10 @@ void Renderer::Skinning() {
 }
 
 void Renderer::CreateAABB() {
-	if (!gpuDataPools_ || world_->GetMeshCounter() == 0) {
+	const uint32_t meshCount = gpuDataPools_->drawMeshDataPool->GetCount();
+	if (meshCount < 1) {
 		return;
 	}
-
-	// メッシュ情報プールには解放による空きスロットがある
-	const uint32_t meshCount = world_->GetMaxMeshes();
 
 	// RootSignatureとPipelineStateの設定
 	commandList_->SetComputeRootSignature(createAABBRootSignature_);
@@ -904,7 +902,7 @@ void Renderer::GenerateHiZMipMap() {
 }
 
 void Renderer::ClearIndirectCommandStates() {
-	uint32_t meshCount = world_->GetMeshCounter();
+	uint32_t meshCount = gpuDataPools_->drawMeshDataPool->GetCount();
 	if (meshCount < 1) {
 		return;
 	}
@@ -946,6 +944,7 @@ void Renderer::MeshCulling() {
 	world_->GetCommandCounterBuffer()->UAVBarrier();
 
 	CullingConstantsData cullingConstantsData = world_->GetCullingConstantsData();
+	cullingConstantsData.objectCount = gpuDataPools_->cullingObjectDataPool->GetCount();
 	if (cullingConstantsData.objectCount < 1) {
 		return;
 	}
@@ -959,7 +958,7 @@ void Renderer::MeshCulling() {
 	world_->GetConstantBuffer(ConstantBufferType::kFrustum)->BindToCompute(1, 0);
 	world_->GetConstantBuffer(ConstantBufferType::kPerView)->BindToCompute(2, 1);
 	world_->GetConstantBuffer(ConstantBufferType::kCameraPosition)->BindToCompute(3, 0);
-	gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, world_->GetStructuredBufferHandle(StructuredBufferType::kCullingObjectData));
+	gpuCbvSrvUavDescriptorHeap_->BindToCompute(4, gpuDataPools_->cullingObjectDataPool->GetSrvHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(5, world_->GetAABBSRVHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(6, gpuDataPools_->drawMeshDataPool->GetSrvHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(7, world_->GetHiZTextureSRVHandle());
@@ -989,7 +988,7 @@ void Renderer::CalculateInstanceOffset() {
 	commandList_->SetPipelineState(calculateInstanceOffsetPipelineState_.Get());
 
 	// リソースバインディング
-	uint32_t meshCount = world_->GetMeshCounter();
+	uint32_t meshCount = gpuDataPools_->drawMeshDataPool->GetCount();
 	commandList_->SetComputeRoot32BitConstants(0, 1, &meshCount, 0);
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetIndirectCommandStateUAVHandle());
 
@@ -1001,7 +1000,7 @@ void Renderer::CalculateInstanceOffset() {
 }
 
 void Renderer::SetInstanceCount() {
-	uint32_t meshCount = world_->GetMeshCounter();
+	uint32_t meshCount = gpuDataPools_->drawMeshDataPool->GetCount();
 	if (meshCount < 1) {
 		return;
 	}
@@ -1024,8 +1023,8 @@ void Renderer::SetInstanceCount() {
 }
 
 void Renderer::SetInstanceIndex() {
-	uint32_t meshCount = world_->GetCullingConstantsData().objectCount;
-	if (meshCount < 1) {
+	uint32_t objectCount = gpuDataPools_->cullingObjectDataPool->GetCount();
+	if (objectCount < 1) {
 		return;
 	}
 
@@ -1034,7 +1033,7 @@ void Renderer::SetInstanceIndex() {
 	commandList_->SetPipelineState(setInstanceIndexPipelineState_.Get());
 
 	// リソースバインディング
-	commandList_->SetComputeRoot32BitConstants(0, 1, &meshCount, 0);
+	commandList_->SetComputeRoot32BitConstants(0, 1, &objectCount, 0);
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetObjectStateSRVHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, world_->GetIndirectCommandStateUAVHandle());
 	gpuCbvSrvUavDescriptorHeap_->BindToCompute(3, world_->GetProcessedInstanceIndexUAVHandle());
@@ -1045,7 +1044,7 @@ void Renderer::SetInstanceIndex() {
 	world_->GetProcessedInstanceIndexBuffer()->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 	// 実行
-	uint32_t dispatchCount = (meshCount + 63) / 64;
+	uint32_t dispatchCount = (objectCount + 63) / 64;
 	commandList_->Dispatch(dispatchCount, 1, 1);
 
 	// UAVバリアの設定

@@ -16,7 +16,7 @@ void BitmapFont::Initialize() {
 		registry_->AddComponent(entity, BlendMode::kBlendModeNormal);
 		registry_->AddComponent(entity, sprite);
 		registry_->AddComponent(entity, EulerTransform{});
-		registry_->AddComponent(entity, Material{ .enableLighting = false });
+		registry_->AddComponent(entity, MaterialForGPU{ .enableLighting = false });
 		digitEntities_.emplace_back(entity);
 	}
 }

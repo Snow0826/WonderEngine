@@ -15,14 +15,16 @@ void PhysicalSystem::Update(float deltaTime) {
 		// 速度の更新
 		rigidBody->velocity += acceleration * deltaTime;
 		// 位置の更新
-		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-		QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-		if (eulerTransform) {
+		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
 			eulerTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
-		} else if (quaternionTransform) {
+			TransformData transformData = TransformSystem::EulerTransformToTransformData(*eulerTransform, registry_->HasComponent<EnableBillboard>(entity));
+			registry_->AddComponent(entity, transformData);
+		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
 			quaternionTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
+			TransformData transformData = TransformSystem::QuaternionTransformToTransformData(*quaternionTransform, registry_->HasComponent<EnableBillboard>(entity));
+			registry_->AddComponent(entity, transformData);
 		}
 
 		Vector3 r = Vector3{ 0.0f, rigidBody->radius, 0.0f };	// 力の作用点ベクトル

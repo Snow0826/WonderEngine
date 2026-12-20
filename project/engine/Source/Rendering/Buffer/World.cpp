@@ -200,19 +200,6 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
 	Logger::Log(logStream, "SdBoxData SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
 
-	// CullingObjectData用StructuredBufferの作成
-	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kCullingObjectData);
-	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(CullingObjectData) * kMaxObject);
-	structuredBuffers_[structuredBufferIndex]->SetName("CullingObjectData");
-	structuredBuffers_[structuredBufferIndex]->Map(reinterpret_cast<void **>(&cullingObjectData_));
-	structuredBufferHandles_[structuredBufferIndex] = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// CullingObjectData用SRVの作成
-	srvBufferDesc.Buffer.NumElements = kMaxObject;							// 要素数
-	srvBufferDesc.Buffer.StructureByteStride = sizeof(CullingObjectData);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateShaderResourceView(structuredBuffers_[structuredBufferIndex]->GetResource(), srvBufferDesc, structuredBufferHandles_[structuredBufferIndex]);
-	Logger::Log(logStream, "CullingObjectData SRVDescriptorIndex: " + std::to_string(structuredBufferHandles_[structuredBufferIndex]) + "\n");
-
 	// Footprint用StructuredBufferの作成
 	structuredBufferIndex = static_cast<size_t>(StructuredBufferType::kFootprint);
 	structuredBuffers_[structuredBufferIndex] = Resource::CreateUploadBuffer(device, sizeof(FootprintForGPU) * kMaxFootprint);
@@ -508,20 +495,11 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 
 World::~World() = default;
 
-void World::Initialize() {
-	meshCounter_ = 0;
-	vertexCounter_ = 0;
-	indexCounter_ = 0;
-	cullingConstantsData_.objectCount = 0;
-	ZeroMemory(cullingObjectData_, sizeof(CullingObjectData) * kMaxObject);
-}
-
 void World::Update(float deltaTime) {
 	TransferDirectionalLight();
 	TransferPointLight();
 	TransferSpotLight();
 	TransferCamera();
-	TransferIndirectCommandData();
 	TransferSkybox();
 	TransferSoftBodyData();
 	TransferGrayscaleColor();
@@ -546,15 +524,10 @@ void World::Edit() {
 #ifdef USE_IMGUI
 	ImGui::Text("Time: %.1f", perFrame_.time);
 	ImGui::Text("DeltaTime: %.4f", perFrame_.deltaTime);
-	ImGui::Text("ObjectCount: %zu", cullingConstantsData_.objectCount);
-	ImGui::Text("MeshCount: %zu", meshCounter_);
-	ImGui::Text("VertexCount: %zu", vertexCounter_);
-	ImGui::Text("IndexCount: %zu", indexCounter_);
-	ImGui::Text("TriangleCount: %zu", indexCounter_ / 3);
 
 	if (ImGui::Checkbox("Culling", &isCulling_)) {
 		if (isCulling_) {
-			registry_->AddComponentToAll<UseCulling, InstanceData>();
+			registry_->AddComponentToAll<UseCulling, InstanceDataForGPU>();
 		} else {
 			registry_->ClearComponent<UseCulling>();
 		}
@@ -715,50 +688,6 @@ void World::TransferCamera() {
 		}, exclude<Disabled>());
 }
 
-void World::TransferIndirectCommandData() {
-	meshCounter_ = 0;
-	cullingConstantsData_.objectCount = 0;
-	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, Index<DrawMeshData>>([&](Entity entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, Index<DrawMeshData> *drawMeshDataIndex) {
-		if (cullingConstantsData_.objectCount >= kMaxObject) {
-			return;
-		}
-		meshCounter_ = std::max(meshCounter_, drawMeshDataIndex->value + 1);
-		cullingObjectData_[cullingConstantsData_.objectCount] = {};
-		// カリングオブジェクトデータの更新
-		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].translate = eulerTransform->translate;
-			cullingObjectData_[cullingConstantsData_.objectCount].rotate = Quaternion::EulerToQuaternion(eulerTransform->rotate);
-			cullingObjectData_[cullingConstantsData_.objectCount].scale = eulerTransform->scale;
-		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].translate = quaternionTransform->translate;
-			cullingObjectData_[cullingConstantsData_.objectCount].rotate = quaternionTransform->rotate;
-			cullingObjectData_[cullingConstantsData_.objectCount].scale = quaternionTransform->scale;
-		}
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshType = *meshType;
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.blendMode = *blendMode;
-		cullingObjectData_[cullingConstantsData_.objectCount].cullingMeshData.meshIndex = drawMeshDataIndex->value;
-		cullingObjectData_[cullingConstantsData_.objectCount].instanceIndex = instanceIndex->value;
-		cullingObjectData_[cullingConstantsData_.objectCount].useCulling = registry_->HasComponent<UseCulling>(entity) ? 1u : 0;
-		if (auto objectHandle = registry_->GetComponent<ObjectHandle>(entity)) {
-			cullingObjectData_[cullingConstantsData_.objectCount].hasSubObject = 1u;
-			*objectHandle = ObjectHandle{ .value = cullingConstantsData_.objectCount };
-		}
-		cullingConstantsData_.objectCount++;
-		}, exclude<Disabled, SubObjectData>());
-
-	registry_->ForEach<MeshType, BlendMode, Index<InstanceData>, Index<DrawMeshData>, SubObjectData>([&](Entity entity, MeshType *meshType, BlendMode *blendMode, Index<InstanceData> *instanceIndex, Index<DrawMeshData> *drawMeshDataIndex, SubObjectData *subObjectData) {
-		meshCounter_ = std::max(meshCounter_, drawMeshDataIndex->value + 1);
-		if (auto parentObjectHandle = registry_->GetComponent<ObjectHandle>(subObjectData->parentEntity)) {
-			auto &sub = cullingObjectData_[parentObjectHandle->value].cullingSubObjectData;
-			sub.cullingMeshData.meshType = *meshType;
-			sub.cullingMeshData.blendMode = *blendMode;
-			sub.cullingMeshData.meshIndex = drawMeshDataIndex->value;
-			sub.instanceOffset = instanceIndex->value;
-			sub.instanceCount = subObjectData->instanceCount;
-		}
-		}, exclude<Disabled>());
-}
-
 void World::TransferSkybox() {
 	registry_->ForEach<Skybox, CommonTransform>([&](Entity entity, Skybox *skybox, CommonTransform *commonTransform) {
 		SkyboxForGPU skyboxForGPU{
@@ -810,7 +739,7 @@ void World::TransferSdSceneData() {
 
 void World::TransferSdSphereData() {
 	uint32_t sdSphereCounter = 0;
-	registry_->ForEach<SdSphereData, EulerTransform, CommonTransform, DirtyTransformData>([&](Entity entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, CommonTransform *commonTransform, DirtyTransformData *dirtyTransformationMatrix) {
+	registry_->ForEach<SdSphereData, EulerTransform, CommonTransform>([&](Entity entity, SdSphereData *sdSphereData, EulerTransform *eulerTransform, CommonTransform *commonTransform) {
 		sdSphereData->inverseWorld = commonTransform->worldMatrix.inverse();
 		sdSphereData->scale = eulerTransform->scale.x;
 		sdSphereData_[sdSphereCounter] = *sdSphereData;
@@ -820,7 +749,7 @@ void World::TransferSdSphereData() {
 
 void World::TransferSdBoxData() {
 	uint32_t sdBoxCounter = 0;
-	registry_->ForEach<SdBoxData, EulerTransform, CommonTransform, DirtyTransformData>([&](Entity entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, CommonTransform *commonTransform, DirtyTransformData *dirtyTransformationMatrix) {
+	registry_->ForEach<SdBoxData, EulerTransform, CommonTransform>([&](Entity entity, SdBoxData *sdBoxData, EulerTransform *eulerTransform, CommonTransform *commonTransform) {
 		sdBoxData->inverseWorld = commonTransform->worldMatrix.inverse();
 		sdBoxData->scale = eulerTransform->scale.x;
 		sdBoxData_[sdBoxCounter] = *sdBoxData;

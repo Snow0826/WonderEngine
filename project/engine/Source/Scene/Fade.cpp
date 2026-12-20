@@ -16,7 +16,7 @@ void Fade::Add(const std::string &textureFileName, const Vector4 &color) {
 	registry_->AddComponent(entity_, BlendMode::kBlendModeNormal);
 	registry_->AddComponent(entity_, sprite);
 	registry_->AddComponent(entity_, EulerTransform{});
-	registry_->AddComponent(entity_, Material{ .color = color, .enableLighting = false });
+	registry_->AddComponent(entity_, MaterialForGPU{ .color = color, .enableLighting = false });
 }
 
 void Fade::Remove() {
@@ -24,7 +24,7 @@ void Fade::Remove() {
 }
 
 void Fade::Update(float deltaTime) {
-	auto material = registry_->GetComponent<Material>(entity_);
+	auto material = registry_->GetComponent<MaterialForGPU>(entity_);
 	if (!material) {
 		return;
 	}

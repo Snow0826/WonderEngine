@@ -2,8 +2,10 @@
 #include "EntityManager.h"
 #include "EntityComponentSystem.h"
 #include "Primitive.h"
+#include "Transform.h"
 #include "Material.h"
 #include "LeafInfo.h"
+#include "InstanceData.h"
 #include "Texture.h"
 #include "TreeSpeciesDatabase.h"
 #include "Interpolation.h"
@@ -47,8 +49,8 @@ Primitive TreeGenerator::Generate(const TreeConfig &tree) {
 	return primitiveGenerator_->CreateBranch("BranchMesh" + std::to_string(branchMeshCounter_++), CreateBranchMesh(), 2, 4, 1.0f, "Bark001_1K-JPG_Color.jpg");
 }
 
-LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
-	LeafTransform leafTransform;
+QuaternionTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
+	QuaternionTransform leafTransform;
 	if (branchIndex >= branches_.size()) {
 		return leafTransform;
 	}
@@ -83,8 +85,9 @@ LeafTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	Vector3 leafNormal = leafSide.cross(leafLongAxis).normalized();
 
 	// 葉の位置と回転
-	leafTransform.position = leafPosition + leafDirection * (branch->radius + 0.15f);
-	leafTransform.rotation = Quaternion::LookRotation(leafNormal, leafSide);
+	leafTransform.scale = { 0.2f, 0.2f, 0.2f };
+	leafTransform.rotate = Quaternion::LookRotation(leafNormal, leafSide);
+	leafTransform.translate = leafPosition + leafDirection * (branch->radius + 0.15f);
 	return leafTransform;
 }
 
@@ -472,33 +475,45 @@ void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 			if (ImGui::Button("Generate")) {
 				const uint32_t kLeafPerBranch = 3;
 				uint32_t textureHandle = textureManager_->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
-				Material material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
+				MaterialForCPU material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
 				Entity branchMaterialEntity = entityManager_->CreateMaterialEntity(material);
 				textureHandle = textureManager_->GetTextureReadHandle("white8x8.png");
 				material.textureHandle = textureHandle;
 				Entity whiteMaterialEntity = entityManager_->CreateMaterialEntity(material);
+				auto leafInfo = registry_->GetComponent<LeafInfoForCPU>(entity);
+				Entity leafInfoEntity = entityManager_->CreateLeafInfoEntity(*leafInfo);
 				const Primitive branchPrimitive = treeGenerator_->Generate(*treeConfig);
 				const Primitive leafPrimitive = primitiveGenerator_->CreatePlane("LeafMesh", "white8x8.png");
-				Entity branchEntity = entityManager_->CreateBranchEntity(branchPrimitive, branchMaterialEntity);
+				Entity branchPrimitiveEntity = entityManager_->CreatePrimitiveEntity(branchPrimitive);
+				Entity leafPrimitiveEntity = entityManager_->CreatePrimitiveEntity(leafPrimitive);
+				Entity leafOffsetEntity = std::numeric_limits<Entity>::max();
+				uint32_t leafCount = 0;
 				uint32_t branchCount = treeGenerator_->GetBranchCount();
-				leafEntities_.emplace_back(std::vector<Entity>());
 				for (uint32_t i = 0; i < branchCount; i++) {
 					if (!treeGenerator_->IsTrunk(i)) {
 						for (uint32_t j = 0; j < kLeafPerBranch; j++) {
-							LeafTransform leafTransform = treeGenerator_->GetLeafTransform(i);
-							Entity leafEntity = entityManager_->CreateLeafEntity(leafPrimitive, whiteMaterialEntity, entity, leafTransform.position, leafTransform.rotation, branchEntity, branchCount * kLeafPerBranch);
-							leafEntities_.back().emplace_back(leafEntity);
+							Entity transformEntity = entityManager_->CreateQuaternionTransformEntity(treeGenerator_->GetLeafTransform(i));
+							InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
+							Entity instanceDataEntity = entityManager_->CreateInstanceDataEntity(instanceData);
+							if (leafOffsetEntity == std::numeric_limits<Entity>::max()) {
+								leafOffsetEntity = instanceDataEntity;
+							}
+							leafCount++;
 						}
 					}
 				}
-				branchEntities_.emplace_back(branchEntity);
-			}
-
-			if (ImGui::Button("Delete") && !branchEntities_.empty()) {
-				for (Entity leafEntity : leafEntities_.back()) {
-					entityManager_->DestroyEntity(leafEntity);
-				}
-				entityManager_->DestroyEntity(branchEntities_.back());
+				Entity treeTransformEntity = entityManager_->CreateQuaternionTransformEntity({});
+				InstanceDataForCPU treeInstanceData{ .transformEntity = treeTransformEntity, .materialEntity = branchMaterialEntity };
+				Entity treeInstanceDataEntity = entityManager_->CreateInstanceDataEntity(treeInstanceData);
+				CullingObjectDataConfig config{
+					.transform = {},
+					.drawMeshDataEntity = branchPrimitiveEntity,
+					.instanceDataEntity = treeInstanceDataEntity,
+					.subObjectDrawMeshDataEntity = leafPrimitiveEntity,
+					.subObjectInstanceDataEntity = leafOffsetEntity,
+					.instanceCount = leafCount
+				};
+				Entity treeEntity = entityManager_->CreateTreeEntity(config);
 			}
 		}
 		ImGui::TreePop();

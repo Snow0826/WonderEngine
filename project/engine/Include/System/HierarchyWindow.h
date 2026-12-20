@@ -23,7 +23,7 @@ private:
 	Registry *registry_ = nullptr;	// レジストリ
 	SelectionContext *selection_ = nullptr;	// 選択コンテキスト
 	Entity destroyEntity_ = std::numeric_limits<Entity>::max();	// 破棄するエンティティ
-	bool isOpen_ = true;	// ウィンドウの開閉状態
+	bool isOpen_ = false;	// ウィンドウの開閉状態
 
 	/// @brief エンティティの描画
 	/// @param entity エンティティ

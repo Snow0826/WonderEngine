@@ -4,11 +4,20 @@
 #include "Matrix4x4.h"
 #include <Entity.h>
 
-/// @brief マテリアルデータが変更されたフラグ
-struct DirtyMaterial final {};
+/// @brief マテリアル(CPU)
+struct MaterialForCPU final {
+	Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };	// 色
+	uint32_t textureHandle = 0;					// テクスチャハンドル
+	uint32_t enableLighting = 1;				// ライティングの有効化
+	uint32_t enableFlipV = 0;					// V座標を反転するか
+	uint32_t enableMipmaps = 1;					// ミップマップ有効フラグ
+	float shininess = 32.0f;					// 光沢度
+	Vector3 specular = { 1.0f, 1.0f, 1.0f };	// スペキュラカラー
+	float environmentCoefficient = 1.0f;		// 環境光の影響度
+};
 
-/// @brief マテリアル
-struct Material final {
+/// @brief マテリアル(GPU)
+struct MaterialForGPU final {
 	Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f };			// 色
 	uint32_t textureHandle = 0;							// テクスチャハンドル
 	uint32_t enableLighting = 1;						// ライティングの有効化
@@ -33,7 +42,12 @@ public:
 
 	/// @brief マテリアルデータの転送
 	/// @param pool マテリアルデータプール
-	void TransferMaterial(GPUDataIndexPool<Material> &pool);
+	void TransferMaterial(GPUDataIndexPool<MaterialForGPU> &pool);
+
+	/// @brief マテリアル(CPU)からマテリアル(GPU)への変換
+	/// @param materialForCPU マテリアル(CPU)
+	/// @return マテリアル(GPU)
+	static MaterialForGPU MaterialForCPUToMaterialForGPU(const MaterialForCPU &materialForCPU);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

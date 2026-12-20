@@ -59,9 +59,6 @@ void AnimationSystem::ApplyAnimationToRootNode() {
 						break;
 				}
 			}
-
-			// ルートノードの変換が変更されたことを通知
-			registry_->AddComponent(entity, DirtyTransformData{});
 		}
 		}, exclude<SkinMesh, Disabled>());
 }
@@ -107,9 +104,6 @@ void AnimationSystem::ApplyAnimationToSkeleton() {
 
 			// スケルトンの更新
 			ModelManager::UpdateSkeleton(modelAsset->modelData.skeleton);
-
-			// スケルトンの変換が変更されたことを通知
-			registry_->AddComponent(entity, DirtyTransformData{});
 		}
 		}, exclude<Disabled>());
 }

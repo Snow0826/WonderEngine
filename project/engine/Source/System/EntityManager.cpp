@@ -11,6 +11,7 @@
 #include "LeafInfo.h"
 #include "InstanceData.h"
 #include "DrawMeshData.h"
+#include "CullingObjectData.h"
 #include "TreeGenerator.h"
 #include <cassert>
 #include <limits>
@@ -21,14 +22,15 @@ Entity EntityManager::CreateModelEntity(const Model &model) {
 	if (!modelAsset || modelAsset->modelData.meshes.empty()) {
 		throw std::runtime_error("Model mesh not found");
 	}
+
 	std::string meshName = modelAsset->modelData.meshes.back().meshName;
 	Entity entity = registry_->GenerateEntity();
 	if (!AttachDrawMeshData(entity, meshName)) {
 		registry_->DestroyEntity(entity);
 		throw std::runtime_error("Failed to allocate model mesh data");
 	}
+
 	registry_->AddComponent(entity, EntityName{ .value = "Model" + std::to_string(modelEntityCounter_++) });
-	registry_->AddComponent(entity, model);
 	return entity;
 }
 
@@ -38,69 +40,73 @@ Entity EntityManager::CreatePrimitiveEntity(const Primitive &primitive) {
 		registry_->DestroyEntity(entity);
 		throw std::runtime_error("Failed to allocate primitive mesh data");
 	}
+
 	registry_->AddComponent(entity, EntityName{ .value = "Primitive" + std::to_string(primitiveEntityCounter_++) });
-	registry_->AddComponent(entity, primitive);
 	return entity;
 }
 
-Entity EntityManager::CreateMaterialEntity(const Material &material) {
+Entity EntityManager::CreateEulerTransformEntity(const EulerTransform &eulerTransform) {
+	Entity entity = registry_->GenerateEntity();
+	registry_->AddComponent(entity, EntityName{ .value = "EulerTransform" + std::to_string(eulerTransformEntityCounter_++) });
+	registry_->AddComponent(entity, gpuDataPools_->transformDataPool->Allocator(TransformSystem::EulerTransformToTransformData(eulerTransform, false)));
+	return entity;
+}
+
+Entity EntityManager::CreateQuaternionTransformEntity(const QuaternionTransform &quaternionTransform) {
+	Entity entity = registry_->GenerateEntity();
+	registry_->AddComponent(entity, EntityName{ .value = "QuaternionTransform" + std::to_string(quaternionTransformEntityCounter_++) });
+	registry_->AddComponent(entity, gpuDataPools_->transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(quaternionTransform, false)));
+	return entity;
+}
+
+Entity EntityManager::CreateMaterialEntity(const MaterialForCPU &material) {
 	Entity entity = registry_->GenerateEntity();
 	registry_->AddComponent(entity, EntityName{ .value = "Material" + std::to_string(materialEntityCounter_++) });
-	registry_->AddComponent(entity, material);
-	registry_->AddComponent(entity, gpuDataPools_->materialPool->Allocator(material));
+	registry_->AddComponent(entity, gpuDataPools_->materialPool->Allocator(MaterialSystem::MaterialForCPUToMaterialForGPU(material)));
 	return entity;
 }
 
-Entity EntityManager::CreateLeafInfoEntity(const LeafInfo &leafInfo) {
+Entity EntityManager::CreateLeafInfoEntity(const LeafInfoForCPU &leafInfo) {
 	Entity entity = registry_->GenerateEntity();
 	registry_->AddComponent(entity, EntityName{ .value = "LeafInfo" + std::to_string(leafInfoEntityCounter_++) });
-	registry_->AddComponent(entity, leafInfo);
-	registry_->AddComponent(entity, gpuDataPools_->leafInfoPool->Allocator(leafInfo));
+	registry_->AddComponent(entity, gpuDataPools_->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(leafInfo)));
 	return entity;
 }
 
-Entity EntityManager::CreateBranchEntity(const Primitive &primitive, Entity materialEntity, const Vector3 &position) {
-	auto materialIndex = registry_->GetComponent<Index<Material>>(materialEntity);
-	assert(materialIndex);
-
-	QuaternionTransform transform{ .translate = position };
-	Index<TransformData> transformIndex = gpuDataPools_->transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(transform, false));
-	InstanceData instanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex->value };
+Entity EntityManager::CreateInstanceDataEntity(const InstanceDataForCPU &instanceData) {
+	InstanceDataSystem system{ registry_ };
 	Entity entity = registry_->GenerateEntity();
-	registry_->AddComponent(entity, EntityName{ .value = "Branch" + std::to_string(branchEntityCounter_++) });
-	registry_->AddComponent(entity, MeshType::kBranch);
-	registry_->AddComponent(entity, BlendMode::kBlendModeNone);
-	registry_->AddComponent(entity, transform);
-	registry_->AddComponent(entity, transformIndex);
-	registry_->AddComponent(entity, instanceData);
-	registry_->AddComponent(entity, gpuDataPools_->instanceDataPool->Allocator(instanceData));
-	registry_->AddComponent(entity, primitive);
-	registry_->AddComponent(entity, UseCulling{});
-	registry_->AddComponent(entity, ObjectHandle{});
+	registry_->AddComponent(entity, EntityName{ .value = "InstanceData" + std::to_string(instanceDataEntityCounter_++) });
+	registry_->AddComponent(entity, gpuDataPools_->instanceDataPool->Allocator(system.InstanceDataForCPUToInstanceDataForGPU(instanceData)));
 	return entity;
 }
 
-Entity EntityManager::CreateLeafEntity(const Primitive &primitive, Entity materialEntity, Entity leafInfoEntity, const Vector3 &position, const Quaternion &rotation, Entity branchEntity, uint32_t leafCount) {
-	auto materialIndex = registry_->GetComponent<Index<Material>>(materialEntity);
-	assert(materialIndex);
+Entity EntityManager::CreateTreeEntity(const CullingObjectDataConfig &config) {
+	auto drawMeshDataIndex = registry_->GetComponent<Index<DrawMeshData>>(config.drawMeshDataEntity);
+	assert(drawMeshDataIndex && "DrawMeshData entity does not have DrawMeshData component");
+	auto instanceDataIndex = registry_->GetComponent<Index<InstanceDataForGPU>>(config.instanceDataEntity);
+	assert(instanceDataIndex && "InstanceData entity does not have InstanceData component");
+	auto subObjectDrawMeshDataIndex = registry_->GetComponent<Index<DrawMeshData>>(config.subObjectDrawMeshDataEntity);
+	assert(subObjectDrawMeshDataIndex && "SubObject DrawMeshData entity does not have DrawMeshData component");
+	auto subObjectInstanceDataIndex = registry_->GetComponent<Index<InstanceDataForGPU>>(config.subObjectInstanceDataEntity);
+	assert(subObjectInstanceDataIndex && "SubObject InstanceData entity does not have InstanceData component");
 
-	auto leafInfoIndex = registry_->GetComponent<Index<LeafInfo>>(leafInfoEntity);
-	assert(leafInfoIndex);
+	CullingObjectData cullingObjectData{
+		.transform = config.transform,
+		.cullingMeshData = { .meshType = MeshType::kBranch, .blendMode = BlendMode::kBlendModeNone, .meshIndex = drawMeshDataIndex->value },
+		.instanceIndex = instanceDataIndex->value,
+		.useCulling = 1,
+		.hasSubObject = 1,
+		.cullingSubObjectData = {
+			.cullingMeshData = { .meshType = MeshType::kLeaf, .blendMode = BlendMode::kBlendModeNormal, .meshIndex = subObjectDrawMeshDataIndex->value },
+			.instanceOffset = subObjectInstanceDataIndex->value,
+			.instanceCount = config.instanceCount
+		}
+	};
 
-	QuaternionTransform transform{ .scale = { 0.2f, 0.2f, 0.2f }, .rotate = rotation, .translate = position };
-	Index<TransformData> transformIndex = gpuDataPools_->transformDataPool->Allocator(TransformSystem::QuaternionTransformToTransformData(transform, false));
-	InstanceData instanceData{ .transformIndex = transformIndex.value, .materialIndex = materialIndex->value, .leafInfoIndex = leafInfoIndex->value };
 	Entity entity = registry_->GenerateEntity();
-	registry_->AddComponent(entity, EntityName{ .value = "Leaf" + std::to_string(leafEntityCounter_++) });
-	registry_->AddComponent(entity, MeshType::kLeaf);
-	registry_->AddComponent(entity, BlendMode::kBlendModeNormal);
-	registry_->AddComponent(entity, transform);
-	registry_->AddComponent(entity, transformIndex);
-	registry_->AddComponent(entity, instanceData);
-	registry_->AddComponent(entity, gpuDataPools_->instanceDataPool->Allocator(instanceData));
-	registry_->AddComponent(entity, primitive);
-	registry_->AddComponent(entity, UseCulling{});
-	registry_->AddComponent(entity, SubObjectData{ .parentEntity = branchEntity, .instanceCount = leafCount });
+	registry_->AddComponent(entity, EntityName{ .value = "Tree" + std::to_string(treeEntityCounter_++) });
+	registry_->AddComponent(entity, gpuDataPools_->cullingObjectDataPool->Allocator(cullingObjectData));
 	return entity;
 }
 
@@ -109,15 +115,15 @@ void EntityManager::DestroyEntity(Entity entity) {
 		gpuDataPools_->transformDataPool->Free(*transformIndex);
 	}
 
-	if (auto materialIndex = registry_->GetComponent<Index<Material>>(entity)) {
+	if (auto materialIndex = registry_->GetComponent<Index<MaterialForGPU>>(entity)) {
 		gpuDataPools_->materialPool->Free(*materialIndex);
 	}
 
-	if (auto leafInfoIndex = registry_->GetComponent<Index<LeafInfo>>(entity)) {
+	if (auto leafInfoIndex = registry_->GetComponent<Index<LeafInfoForGPU>>(entity)) {
 		gpuDataPools_->leafInfoPool->Free(*leafInfoIndex);
 	}
 
-	if (auto instanceDataIndex = registry_->GetComponent<Index<InstanceData>>(entity)) {
+	if (auto instanceDataIndex = registry_->GetComponent<Index<InstanceDataForGPU>>(entity)) {
 		gpuDataPools_->instanceDataPool->Free(*instanceDataIndex);
 	}
 
@@ -130,7 +136,11 @@ void EntityManager::DestroyEntity(Entity entity) {
 	if (auto drawMeshDataIndex = registry_->GetComponent<Index<DrawMeshData>>(entity)) {
 		gpuDataPools_->drawMeshDataPool->Free(*drawMeshDataIndex);
 	}
-	
+
+	if (auto cullingObjectDataIndex = registry_->GetComponent<Index<CullingObjectData>>(entity)) {
+		gpuDataPools_->cullingObjectDataPool->Free(*cullingObjectDataIndex);
+	}
+
 	registry_->DestroyEntity(entity);
 }
 
@@ -142,21 +152,20 @@ bool EntityManager::AttachDrawMeshData(Entity entity, const std::string &meshNam
 		return false;
 	}
 
-	const Index<DrawMeshData> drawIndex = gpuDataPools_->drawMeshDataPool->Allocator(system.MakeDrawMeshData(meshName));
-	if (drawIndex.value == std::numeric_limits<uint32_t>::max()) {
+	const Index<DrawMeshData> drawMeshDataIndex = gpuDataPools_->drawMeshDataPool->Allocator(system.MakeDrawMeshData(meshName));
+	if (drawMeshDataIndex.value == std::numeric_limits<uint32_t>::max()) {
 		gpuDataPools_->vertexDataForAABBPool->Free(vertexRange);
 		return false;
 	}
 
-	const Index<MeshInfoForAABB> meshIndex = gpuDataPools_->meshInfoForAABBPool->Allocator(
-		system.MakeMeshInfoForAABB(meshName, vertexRange.offset, drawIndex.value));
-	if (meshIndex.value == std::numeric_limits<uint32_t>::max()) {
-		gpuDataPools_->drawMeshDataPool->Free(drawIndex);
+	const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools_->meshInfoForAABBPool->Allocator(system.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
+	if (meshInfoForAABBIndex.value == std::numeric_limits<uint32_t>::max()) {
+		gpuDataPools_->drawMeshDataPool->Free(drawMeshDataIndex);
 		gpuDataPools_->vertexDataForAABBPool->Free(vertexRange);
 		return false;
 	}
 
-	registry_->AddComponent(entity, meshIndex);
-	registry_->AddComponent(entity, drawIndex);
+	registry_->AddComponent(entity, meshInfoForAABBIndex);
+	registry_->AddComponent(entity, drawMeshDataIndex);
 	return true;
 }

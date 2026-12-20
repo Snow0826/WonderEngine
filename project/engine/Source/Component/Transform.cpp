@@ -14,25 +14,14 @@ void TransformSystem::Update() {
 }
 
 void TransformSystem::TransferTransformData(GPUDataIndexPool<TransformData> &pool) {
-	registry_->ForEach<Index<TransformData>, DirtyTransformData>([&](Entity entity, Index<TransformData> *index, DirtyTransformData *dirtyTransformData) {
-		TransformData transformData;
-		bool enableBillboard = registry_->HasComponent<EnableBillboard>(entity);
-		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
-			transformData = EulerTransformToTransformData(*eulerTransform, enableBillboard);
-		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
-			transformData = QuaternionTransformToTransformData(*quaternionTransform, enableBillboard);
-		}
-		pool.Update(*index, transformData);
+	registry_->ForEach<TransformData, Index<TransformData>>([&](Entity entity, TransformData *transformData, Index<TransformData> *index) {
+		pool.Update(*index, *transformData);
 		}, exclude<Disabled>());
 }
 
 void TransformSystem::MarkDirty(Entity entity) {
 	if (!registry_->HasComponent<DirtyTransform>(entity)) {
 		registry_->AddComponent(entity, DirtyTransform{});
-	}
-
-	if (!registry_->HasComponent<DirtyTransformData>(entity)) {
-		registry_->AddComponent(entity, DirtyTransformData{});
 	}
 
 	if (auto relationship = registry_->GetComponent<Relationship>(entity)) {
@@ -142,18 +131,18 @@ Vector3 TransformSystem::GetWorldPosition(Entity entity) {
 
 TransformData TransformSystem::EulerTransformToTransformData(const EulerTransform &eulerTransform, bool enableBillboard) {
 	return TransformData{
-		.scale = eulerTransform.scale,
-		.rotate = Quaternion::EulerToQuaternion(eulerTransform.rotate),
-		.translate = eulerTransform.translate,
+		.transform = {
+			.scale = eulerTransform.scale,
+			.rotate = Quaternion::EulerToQuaternion(eulerTransform.rotate),
+			.translate = eulerTransform.translate
+		},
 		.enableBillboard = enableBillboard ? 1u : 0u
 	};;
 }
 
 TransformData TransformSystem::QuaternionTransformToTransformData(const QuaternionTransform &quaternionTransform, bool enableBillboard) {
 	return TransformData{
-		.scale = quaternionTransform.scale,
-		.rotate = quaternionTransform.rotate,
-		.translate = quaternionTransform.translate,
+		.transform = quaternionTransform,
 		.enableBillboard = enableBillboard ? 1u : 0u
 	};
 }
@@ -202,30 +191,42 @@ void TransformInspector::DrawEulerTransform([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
 		if (ImGui::TreeNode("EulerTransform")) {
+			bool edited = false;
 			TransformSystem transformSystem{ registry_ };
 			if (ImGui::DragFloat3("scale", &eulerTransform->scale.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::SliderAngle("rotateX", &eulerTransform->rotate.x)) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::SliderAngle("rotateY", &eulerTransform->rotate.y)) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::SliderAngle("rotateZ", &eulerTransform->rotate.z)) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::DragFloat3("translate", &eulerTransform->translate.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::Button("Reset")) {
 				*eulerTransform = EulerTransform{};
 				transformSystem.MarkDirty(entity);
+				edited = true;
+			}
+
+			if (edited) {
+				TransformData transformData = TransformSystem::EulerTransformToTransformData(*eulerTransform, registry_->HasComponent<EnableBillboard>(entity));
+				registry_->AddComponent(entity, transformData);
 			}
 			ImGui::TreePop();
 		}
@@ -237,22 +238,32 @@ void TransformInspector::DrawQuaternionTransform([[maybe_unused]] Entity entity)
 #ifdef USE_IMGUI
 	if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
 		if (ImGui::TreeNode("QuaternionTransform")) {
+			bool edited = false;
 			TransformSystem transformSystem{ registry_ };
 			if (ImGui::DragFloat3("scale", &quaternionTransform->scale.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::DragFloat4("rotate", &quaternionTransform->rotate.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::DragFloat3("translate", &quaternionTransform->translate.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max())) {
 				transformSystem.MarkDirty(entity);
+				edited = true;
 			}
 
 			if (ImGui::Button("Reset")) {
 				*quaternionTransform = QuaternionTransform{};
 				transformSystem.MarkDirty(entity);
+				edited = true;
+			}
+
+			if (edited) {
+				TransformData transformData = TransformSystem::QuaternionTransformToTransformData(*quaternionTransform, registry_->HasComponent<EnableBillboard>(entity));
+				registry_->AddComponent(entity, transformData);
 			}
 			ImGui::TreePop();
 		}

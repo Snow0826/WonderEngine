@@ -68,10 +68,6 @@ void PrimitiveInspector::Draw([[maybe_unused]] Entity entity) {
 		if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
 			if (ImGuiManager::Combo("Primitive", primitive->meshName, primitiveGenerator_->GetMeshNames())) {
 				registry_->AddComponent(entity, DirtyTransform{});
-				registry_->AddComponent(entity, DirtyTransformData{});
-				registry_->AddComponent(entity, DirtyMaterial{});
-				registry_->AddComponent(entity, DirtyInstanceData{});
-				registry_->AddComponent(entity, DirtyDrawMeshData{});
 			}
 
 			if (!primitive->meshName.empty()) {

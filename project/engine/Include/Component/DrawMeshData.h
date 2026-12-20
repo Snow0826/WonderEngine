@@ -1,11 +1,8 @@
 #pragma once
-#include <d3d12.h>
 #include <Vector4.h>
+#include <RangeAllocator.h>
+#include <d3d12.h>
 #include <string>
-#include <vector>
-
-/// @brief 描画用メッシュデータが変更されたフラグ
-struct DirtyDrawMeshData final {};
 
 /// @brief AABB用メッシュ情報
 struct MeshInfoForAABB final {
@@ -45,11 +42,10 @@ public:
 	void TransferDrawMeshData(GPUDataPools &gpuDataPools);
 
 	/// @brief AABB用メッシュ情報を生成
-	/// @param meshName メッシュ名
-	/// @param vertexOffset 頂点オフセット
+	/// @param vertexRange 頂点範囲
 	/// @param aabbIndex AABBインデックス
 	/// @return AABB用メッシュ情報
-	MeshInfoForAABB MakeMeshInfoForAABB(const std::string &meshName, uint32_t vertexOffset, uint32_t aabbIndex);
+	MeshInfoForAABB MakeMeshInfoForAABB(Range vertexRange, uint32_t aabbIndex);
 
 	/// @brief 描画用メッシュデータを作成
 	/// @param meshName メッシュ名

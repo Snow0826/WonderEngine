@@ -44,6 +44,7 @@ public:
 		}
 
 		mappedData_[index.value] = data;
+		count_++;
 		return index;
 	}
 
@@ -65,6 +66,7 @@ public:
 			return;
 		}
 
+		count_--;
 		mappedData_[index.value] = {};
 		indexAllocator_->Free(index);
 	}
@@ -82,6 +84,12 @@ public:
 		return mappedData_[index.value];
 	}
 
+	/// @brief データの数を取得する
+	/// @return データの数
+	uint32_t GetCount() const {
+		return count_;
+	}
+
 	/// @brief SRVハンドルを取得する
 	/// @return SRVハンドル
 	uint32_t GetSrvHandle() const {
@@ -92,24 +100,27 @@ private:
 	std::unique_ptr<IndexAllocator<T>> indexAllocator_;	// インデックスアロケーター
 	std::unique_ptr<Resource> resource_;	// リソース
 	T *mappedData_ = nullptr;	// マッピングされたデータ
+	uint32_t count_ = 0;		// データの数
 	uint32_t srvHandle_ = 0;	// SRVハンドル
 };
 
 struct TransformData;
-struct Material;
-struct LeafInfo;
-struct InstanceData;
+struct MaterialForGPU;
+struct LeafInfoForGPU;
+struct InstanceDataForGPU;
 struct MeshInfoForAABB;
-struct VertexDataForAABB;
 struct DrawMeshData;
+struct CullingObjectData;
+struct VertexDataForAABB;
 
 /// @brief GPUデータプール群
 struct GPUDataPools final {
 	std::unique_ptr<GPUDataIndexPool<TransformData>> transformDataPool;			// 変換データプール
-	std::unique_ptr<GPUDataIndexPool<Material>> materialPool;					// マテリアルプール
-	std::unique_ptr<GPUDataIndexPool<LeafInfo>> leafInfoPool;					// 葉情報プール
-	std::unique_ptr<GPUDataIndexPool<InstanceData>> instanceDataPool;			// インスタンスデータプール
+	std::unique_ptr<GPUDataIndexPool<MaterialForGPU>> materialPool;				// マテリアルプール
+	std::unique_ptr<GPUDataIndexPool<LeafInfoForGPU>> leafInfoPool;				// 葉情報プール
+	std::unique_ptr<GPUDataIndexPool<InstanceDataForGPU>> instanceDataPool;		// インスタンスデータプール
 	std::unique_ptr<GPUDataIndexPool<MeshInfoForAABB>> meshInfoForAABBPool;		// AABB用メッシュ情報プール
 	std::unique_ptr<GPUDataIndexPool<DrawMeshData>> drawMeshDataPool;			// 描画用メッシュデータプール
+	std::unique_ptr<GPUDataIndexPool<CullingObjectData>> cullingObjectDataPool;	// カリングオブジェクトデータプール
 	std::unique_ptr<GPUDataRangePool<VertexDataForAABB>> vertexDataForAABBPool;	// AABB用頂点データプール
 };

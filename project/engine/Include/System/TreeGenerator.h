@@ -116,12 +116,6 @@ struct TreeConfig final {
 	uint32_t maxBranches = 0; // 0なら上限なし
 };
 
-/// @brief 葉の変換情報
-struct LeafTransform final {
-	Vector3 position;		// 位置
-	Quaternion rotation;	// 回転
-};
-
 /// @brief 枝のフレーム情報
 struct BranchFrame final {
 	Vector3 tangent;	// 接線
@@ -133,6 +127,7 @@ class PrimitiveGenerator;
 struct Vector3;
 struct Quaternion;
 struct Primitive;
+struct QuaternionTransform;
 
 /// @brief 木の生成器
 class TreeGenerator {
@@ -147,16 +142,16 @@ public:
 	/// @return 生成された木のプリミティブ
 	Primitive Generate(const TreeConfig &tree);
 
-	/// @brief 葉の変換情報を取得
+	/// @brief 葉の変換データの取得
 	/// @param branchIndex 枝のインデックス
-	/// @return 葉の変換情報
-	LeafTransform GetLeafTransform(uint32_t branchIndex);
+	/// @return 葉の変換データ
+	QuaternionTransform GetLeafTransform(uint32_t branchIndex);
 
-	/// @brief 枝の数を取得
+	/// @brief 枝の数の取得
 	/// @return 枝の数
 	uint32_t GetBranchCount() const { return static_cast<uint32_t>(branches_.size()); }
 
-	/// @brief 幹かどうかを取得
+	/// @brief 幹かどうかの取得
 	/// @param branchIndex 枝のインデックス
 	/// @return 幹かどうか
 	bool IsTrunk(uint32_t branchIndex) const {
@@ -298,6 +293,4 @@ private:
 	PrimitiveGenerator *primitiveGenerator_ = nullptr;	// プリミティブジェネレーター
 	TextureManager *textureManager_ = nullptr;	// テクスチャマネージャー
 	EntityManager *entityManager_ = nullptr;	// エンティティマネージャー
-	std::vector<Entity> branchEntities_;	// 枝のエンティティリスト
-	std::vector<std::vector<Entity>> leafEntities_;	// 葉のエンティティリスト
 };

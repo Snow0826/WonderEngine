@@ -9,9 +9,6 @@
 /// @brief 変換データ(CPU)が変更されたフラグ
 struct DirtyTransform final {};
 
-/// @brief 変換データ(GPU)が変更されたフラグ
-struct DirtyTransformData final {};
-
 /// @brief ビルボードを有効にするフラグ
 struct EnableBillboard final {};
 
@@ -44,9 +41,7 @@ struct Relationship final {
 
 /// @brief 変換データ(GPU)
 struct TransformData final {
-	Vector3 scale = { 1.0f, 1.0f, 1.0f };		// スケール
-	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
-	Vector3 translate = { 0.0f, 0.0f, 0.0f };	// 平行移動
+	QuaternionTransform transform;	// 変換データ
 	uint32_t enableBillboard = 0;	// ビルボードを有効にするか
 };
 

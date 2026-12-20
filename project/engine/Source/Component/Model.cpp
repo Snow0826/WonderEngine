@@ -276,10 +276,6 @@ void ModelInspector::Draw([[maybe_unused]] Entity entity) {
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			if (ImGuiManager::Combo("Model", model->name, modelManager_->GetModelNames())) {
 				registry_->AddComponent(entity, DirtyTransform{});
-				registry_->AddComponent(entity, DirtyTransformData{});
-				registry_->AddComponent(entity, DirtyMaterial{});
-				registry_->AddComponent(entity, DirtyInstanceData{});
-				registry_->AddComponent(entity, DirtyDrawMeshData{});
 			}
 
 			ModelAsset *modelAsset = modelManager_->FindModel(model->name);

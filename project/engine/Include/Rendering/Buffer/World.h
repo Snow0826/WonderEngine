@@ -45,45 +45,8 @@ struct IndirectCommand final {
 };
 #pragma pack(pop)
 
-/// @brief カリングメッシュデータ(GPU)
-struct CullingMeshData final {
-	MeshType meshType;		// メッシュタイプ
-	BlendMode blendMode;	// ブレンドモード
-	uint32_t meshIndex = 0;	// メッシュインデックス
-};
-
-/// @brief カリングサブオブジェクトデータ(GPU)
-struct CullingSubObjectData final {
-	CullingMeshData cullingMeshData;	// カリングメッシュデータ
-	uint32_t instanceOffset = 0;		// インスタンスオフセット
-	uint32_t instanceCount = 0;			// インスタンス数
-};
-
-/// @brief カリングオブジェクトデータ(GPU)
-struct CullingObjectData final {
-	Vector3 scale = { 1.0f, 1.0f, 1.0f };	// スケール
-	Quaternion rotate = { 0.0f, 0.0f, 0.0f, 1.0f };	// 回転
-	Vector3 translate = { 0.0f, 0.0f, 0.0f };	// 平行移動
-	CullingMeshData cullingMeshData;	// カリングメッシュデータ
-	uint32_t instanceIndex = 0;	// インスタンスインデックス
-	uint32_t useCulling = 0;	// カリングを使用するか
-	uint32_t hasSubObject = 0;	// サブオブジェクトを持つか
-	CullingSubObjectData cullingSubObjectData;	// カリングサブオブジェクトデータ
-};
-
 /// @brief カリングを使用するかのフラグ
 struct UseCulling final {};
-
-/// @brief オブジェクトハンドル
-struct ObjectHandle final {
-	uint32_t value = 0;	// 値
-};
-
-/// @brief サブオブジェクトデータ
-struct SubObjectData final {
-	Entity parentEntity = 0;	// 親エンティティ
-	uint32_t instanceCount = 0;	// インスタンス数
-};
 
 /// @brief サブオブジェクト用集計状態データ(GPU)
 struct SubObjectState final {
@@ -250,7 +213,6 @@ enum class StructuredBufferType {
 	kSpotLight,						// スポットライト
 	kSdSphereData,					// 球状SDFデータ
 	kSdBoxData,						// ボックスSDFデータ
-	kCullingObjectData,				// カリングオブジェクトデータ
 	kFootprint,						// フットプリント
 	kCountOfStructuredBufferType	// 構造化バッファの種類の数
 };
@@ -282,9 +244,6 @@ public:
 	/// @brief デストラクタ
 	~World();
 
-	/// @brief 初期化
-	void Initialize();
-
 	/// @brief 更新
 	/// @param deltaTime デルタタイム
 	void Update(float deltaTime);
@@ -303,6 +262,10 @@ public:
 	/// @param data コピーするデータ
 	/// @param size データの大きさ
 	void CopyLineData(const Rendering::Line *data, size_t size);
+
+	/// @brief 最大オブジェクト数を取得
+	/// @return 最大オブジェクト数
+	constexpr uint32_t GetMaxObject() const { return kMaxObject; }
 
 	/// @brief 最大インスタンス数を取得
 	/// @return 最大インスタンス数
@@ -364,10 +327,6 @@ public:
 	/// @brief フットプリントマップバッファを取得
 	/// @return フットプリントマップバッファ
 	Resource *GetFootprintMapBuffer() { return footprintMapBuffer_.get(); }
-
-	/// @brief メッシュ数を取得
-	/// @return メッシュ数
-	uint32_t GetMeshCounter() const { return meshCounter_; }
 
 	/// @brief カリング定数データを取得
 	/// @return カリング定数データ
@@ -541,9 +500,6 @@ private:
 	std::unique_ptr<Resource> freeListBuffer_ = nullptr;				// フリーリストバッファ
 	std::unique_ptr<Resource> footprintMapBuffer_ = nullptr;			// フットプリントマップバッファ
 	std::unique_ptr<Resource> footprintMapReadbackBuffer_ = nullptr;	// フットプリントマップ読み戻しバッファ
-	uint32_t meshCounter_ = 0;											// メッシュカウンター
-	uint32_t vertexCounter_ = 0;										// 頂点カウンター
-	uint32_t indexCounter_ = 0;											// インデックスカウンター
 	CullingConstantsData cullingConstantsData_;							// カリング定数データ
 	GrayscaleColor grayscaleColor_;										// グレースケールカラー
 	VignetteParam vignetteParam_;										// ビネットパラメータ
@@ -562,7 +518,6 @@ private:
 	Rendering::Line *lineData_ = nullptr;								// ラインデータ
 	PointLight *pointLightData_ = nullptr;								// 点光源データ
 	SpotLight *spotLightData_ = nullptr;								// スポットライトデータ
-	CullingObjectData *cullingObjectData_ = nullptr;					// カリングオブジェクトデータ
 	SdSphereData *sdSphereData_ = nullptr;								// 球状SDFデータ
 	SdBoxData *sdBoxData_ = nullptr;									// ボックスSDFデータ
 	uint32_t mipLevels_ = 0;											// ミップレベル数
@@ -606,9 +561,6 @@ private:
 
 	/// @brief モデルカメラの転送
 	void TransferCamera();
-
-	/// @brief 間接コマンドデータの転送
-	void TransferIndirectCommandData();
 
 	/// @brief スカイボックスの転送
 	void TransferSkybox();

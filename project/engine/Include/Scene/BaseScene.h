@@ -56,6 +56,7 @@ class MaterialSystem;
 class LeafInfoSystem;
 class InstanceDataSystem;
 class DrawMeshDataSystem;
+class CullingObjectDataSystem;
 class CameraSystem;
 class PhysicalSystem;
 class CollisionSystem;
@@ -189,22 +190,23 @@ private:
 
 	/// @brief システム
 	struct Systems final {
-		std::unique_ptr<TransformSystem> transformSystem;			// 変換システム
-		std::unique_ptr<MaterialSystem> materialSystem;				// マテリアルシステム
-		std::unique_ptr<LeafInfoSystem> leafInfoSystem;				// 葉情報システム
-		std::unique_ptr<InstanceDataSystem> instanceDataSystem;		// インスタンスデータシステム
-		std::unique_ptr<DrawMeshDataSystem> drawMeshDataSystem;		// 描画メッシュデータシステム
-		std::unique_ptr<CameraSystem> cameraSystem;					// カメラシステム
-		std::unique_ptr<PhysicalSystem> physicalSystem;				// 物理システム
-		std::unique_ptr<CollisionSystem> collisionSystem;			// 衝突システム
-		std::unique_ptr<AnimationSystem> animationSystem;			// アニメーションシステム
-		std::unique_ptr<AABBRenderSystem> aabbRenderSystem;			// AABBの描画システム
-		std::unique_ptr<SphereRenderSystem> sphereRenderSystem;		// 球の描画システム
-		std::unique_ptr<PlaneRenderSystem> planeRenderSystem;		// 平面の描画システム
-		std::unique_ptr<OBBRenderSystem> obbRenderSystem;			// OBBの描画システム
-		std::unique_ptr<CapsuleRenderSystem> capsuleRenderSystem;	// カプセルの描画システム
-		std::unique_ptr<FrustumRenderSystem> frustumRenderSystem;	// 視錐台の描画システム
-		std::unique_ptr<SkeletonRenderSystem> skeletonRenderSystem;	// スケルトンの描画システム
+		std::unique_ptr<TransformSystem> transformSystem;					// 変換システム
+		std::unique_ptr<MaterialSystem> materialSystem;						// マテリアルシステム
+		std::unique_ptr<LeafInfoSystem> leafInfoSystem;						// 葉情報システム
+		std::unique_ptr<InstanceDataSystem> instanceDataSystem;				// インスタンスデータシステム
+		std::unique_ptr<DrawMeshDataSystem> drawMeshDataSystem;				// 描画メッシュデータシステム
+		std::unique_ptr<CullingObjectDataSystem> cullingObjectDataSystem;	// カリングオブジェクトデータシステム
+		std::unique_ptr<CameraSystem> cameraSystem;							// カメラシステム
+		std::unique_ptr<PhysicalSystem> physicalSystem;						// 物理システム
+		std::unique_ptr<CollisionSystem> collisionSystem;					// 衝突システム
+		std::unique_ptr<AnimationSystem> animationSystem;					// アニメーションシステム
+		std::unique_ptr<AABBRenderSystem> aabbRenderSystem;					// AABBの描画システム
+		std::unique_ptr<SphereRenderSystem> sphereRenderSystem;				// 球の描画システム
+		std::unique_ptr<PlaneRenderSystem> planeRenderSystem;				// 平面の描画システム
+		std::unique_ptr<OBBRenderSystem> obbRenderSystem;					// OBBの描画システム
+		std::unique_ptr<CapsuleRenderSystem> capsuleRenderSystem;			// カプセルの描画システム
+		std::unique_ptr<FrustumRenderSystem> frustumRenderSystem;			// 視錐台の描画システム
+		std::unique_ptr<SkeletonRenderSystem> skeletonRenderSystem;			// スケルトンの描画システム
 	};
 
 	using CameraEntities = std::array<Entity, static_cast<uint32_t>(CameraType::kCountOfCameraType)>;

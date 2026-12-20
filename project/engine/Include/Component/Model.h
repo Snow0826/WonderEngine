@@ -2,6 +2,7 @@
 #include "Animation.h"
 #include "Mesh.h"
 #include "Transform.h"
+#include <Entity.h>
 #include <map>
 #include <assimp/scene.h>
 #include <optional>
@@ -154,7 +155,7 @@ public:
 
 	/// @brief モデルインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;			// レジストリ

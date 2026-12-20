@@ -4,8 +4,8 @@
 
 /// @brief 衝突イベント
 struct CollisionEvent final {
-	uint32_t entityA;	// エンティティA
-	uint32_t entityB;	// エンティティB
+	Entity entityA;	// エンティティA
+	Entity entityB;	// エンティティB
 };
 
 /// @brief 衝突なしタグ
@@ -31,7 +31,7 @@ private:
 	/// @tparam ColliderType コライダーの型
 	template <typename ColliderType>
 	void CheckSameType() {
-		const std::vector<uint32_t> &entities = registry_->GetComponentEntities<ColliderType>();
+		const auto entities = registry_->GetAllAliveEntitiesWithComponent<ColliderType>();
 		for (size_t i = 0; i < entities.size(); i++) {
 			for (size_t j = i + 1; j < entities.size(); j++) {
 				// どちらかがNoCollisionを持っている場合は衝突をチェックしない
@@ -52,10 +52,10 @@ private:
 	/// @tparam ColliderTypeB コライダーBの型
 	template <typename ColliderTypeA, typename ColliderTypeB>
 	void CheckPair() {
-		const std::vector<uint32_t> &entitiesA = registry_->GetComponentEntities<ColliderTypeA>();
-		const std::vector<uint32_t> &entitiesB = registry_->GetComponentEntities<ColliderTypeB>();
-		for (uint32_t entityA : entitiesA) {
-			for (uint32_t entityB : entitiesB) {
+		const auto entitiesA = registry_->GetAllAliveEntitiesWithComponent<ColliderTypeA>();
+		const auto entitiesB = registry_->GetAllAliveEntitiesWithComponent<ColliderTypeB>();
+		for (Entity entityA : entitiesA) {
+			for (Entity entityB : entitiesB) {
 				// どちらかがNoCollisionを持っている場合は衝突をチェックしない
 				if (registry_->HasComponent<NoCollision>(entityA) || registry_->HasComponent<NoCollision>(entityB)) {
 					continue;

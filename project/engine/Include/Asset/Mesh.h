@@ -114,12 +114,12 @@ public:
 	/// @brief 頂点数の取得
 	/// @param meshName メッシュ名
 	/// @return 頂点数
-	size_t GetVertexCount(const std::string &meshName) const;
+	uint32_t GetVertexCount(const std::string &meshName) const;
 
 	/// @brief インデックス数の取得
 	/// @param meshName メッシュ名
 	/// @return インデックス数
-	UINT GetIndexCount(const std::string &meshName) const;
+	uint32_t GetIndexCount(const std::string &meshName) const;
 
 	/// @brief メッシュの再インデックス化
 	/// @param mesh メッシュ

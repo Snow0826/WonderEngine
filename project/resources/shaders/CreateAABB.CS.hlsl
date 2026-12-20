@@ -24,6 +24,11 @@ groupshared AABB sharedBoxes[64];
 void main(uint3 GTid : SV_GroupThreadID, uint3 Gid : SV_GroupID)
 {   
     Mesh mesh = gMeshes[Gid.x];
+    if (mesh.vertexCount == 0)
+    {
+        return;
+    }
+    
     AABB box;
     box.min = float4(FLT_MAX, FLT_MAX, FLT_MAX, 1.0f);
     box.max = float4(-FLT_MAX, -FLT_MAX, -FLT_MAX, 1.0f);

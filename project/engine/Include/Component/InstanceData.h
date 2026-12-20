@@ -1,18 +1,24 @@
 #pragma once
-#include <cstdint>
+#include <Entity.h>
+#include <limits>
 
-/// @brief インスタンスデータ
-struct InstanceData final {
-	uint32_t transformIndex = 0;	// 変換データインデックス
-	uint32_t materialIndex = 0;		// マテリアルインデックス
+/// @brief インスタンスデータ(CPU)
+struct InstanceDataForCPU final {
+	Entity transformEntity = std::numeric_limits<Entity>::max();	// 変換データエンティティ
+	Entity materialEntity = std::numeric_limits<Entity>::max();		// マテリアルエンティティ
+	Entity leafInfoEntity = std::numeric_limits<Entity>::max();		// 葉情報エンティティ
 };
 
-/// @brief インスタンスデータが変更されたフラグ
-struct DirtyInstanceData final {};
+/// @brief インスタンスデータ(GPU)
+struct InstanceDataForGPU final {
+	uint32_t transformIndex = std::numeric_limits<uint32_t>::max();	// 変換データインデックス
+	uint32_t materialIndex = std::numeric_limits<uint32_t>::max();	// マテリアルインデックス
+	uint32_t leafInfoIndex = std::numeric_limits<uint32_t>::max();	// 葉情報インデックス
+};
 
 class Registry;
 template<typename T>
-class GPUDataPool;
+class GPUDataIndexPool;
 
 /// @brief インスタンスデータシステム
 class InstanceDataSystem final {
@@ -23,7 +29,12 @@ public:
 
 	/// @brief インスタンスデータの転送
 	/// @param pool インスタンスデータプール
-	void TransferInstanceData(GPUDataPool<InstanceData> &pool);
+	void TransferInstanceData(GPUDataIndexPool<InstanceDataForGPU> &pool);
+
+	/// @brief インスタンスデータ(CPU)からインスタンスデータ(GPU)への変換
+	/// @param instanceDataForCPU インスタンスデータ(CPU)
+	/// @return インスタンスデータ(GPU)
+	InstanceDataForGPU InstanceDataForCPUToInstanceDataForGPU(const InstanceDataForCPU &instanceDataForCPU);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -38,7 +49,7 @@ public:
 
 	/// @brief インスタンスデータインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

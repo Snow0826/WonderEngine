@@ -1,10 +1,11 @@
 #pragma once
+#include <Entity.h>
 #include <string>
 #include <vector>
 
 /// @brief テキストデータ
 struct Text final {
-	std::vector<uint32_t> entities;	// エンティティリスト
+	std::vector<Entity> entities;	// エンティティリスト
 	bool visible = true;			// 描画フラグ
 };
 

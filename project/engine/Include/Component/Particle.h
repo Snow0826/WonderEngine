@@ -3,6 +3,7 @@
 #include "Transform.h"
 #include "Collision.h"
 #include "MeshType.h"
+#include <Entity.h>
 #include <unordered_map>
 #include <memory>
 
@@ -109,7 +110,7 @@ public:
 
 	/// @brief パーティクルグループインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;				// レジストリ
@@ -125,7 +126,7 @@ public:
 
 	/// @brief 球状エミッターインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
@@ -140,7 +141,7 @@ public:
 
 	/// @brief フィールドインスペクターの描画
 	/// @param entity エンティティ
-	void Draw(uint32_t entity);
+	void Draw(Entity entity);
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ

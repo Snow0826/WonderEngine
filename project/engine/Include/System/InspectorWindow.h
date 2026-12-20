@@ -1,8 +1,8 @@
 #pragma once
-#include <cstdint>
+#include <Entity.h>
 
 class Registry;
-class ComponentDrawerRegistry;
+class ComponentInspectorRegistry;
 struct SelectionContext;
 
 /// @brief インスペクタウィンドウ
@@ -10,10 +10,10 @@ class InspectorWindow final {
 public:
 	/// @brief コンストラクタ
 	/// @param registry レジストリ
-	/// @param componentDrawerRegistry コンポーネント描画関数レジストリ
+	/// @param componentInspectorRegistry コンポーネントインスペクターレジストリ
 	/// @param selection 選択コンテキスト
-	InspectorWindow(Registry *registry, ComponentDrawerRegistry *componentDrawerRegistry, SelectionContext *selection)
-		: registry_(registry), componentDrawerRegistry_(componentDrawerRegistry), selection_(selection) {
+	InspectorWindow(Registry *registry, ComponentInspectorRegistry *componentInspectorRegistry, SelectionContext *selection)
+		: registry_(registry), componentInspectorRegistry_(componentInspectorRegistry), selection_(selection) {
 	}
 
 	/// @brief 描画
@@ -24,15 +24,19 @@ public:
 
 private:
 	Registry *registry_ = nullptr;	// レジストリ
-	ComponentDrawerRegistry *componentDrawerRegistry_ = nullptr;	// コンポーネント描画関数レジストリ
+	ComponentInspectorRegistry *componentInspectorRegistry_ = nullptr;	// コンポーネントインスペクターレジストリ
 	SelectionContext *selection_ = nullptr;	// 選択コンテキスト
 	bool isOpen_ = true;	// ウィンドウの開閉状態
 
 	/// @brief コンポーネントの描画
 	/// @param entity エンティティ
-	void DrawComponents(uint32_t entity);
+	void DrawComponents(Entity entity);
 
 	/// @brief タグコンポーネントの描画
 	/// @param entity エンティティ
-	void DrawTagComponents(uint32_t entity);
+	void DrawTagComponents(Entity entity);
+
+	/// @brief コンポーネントの追加
+	/// @param entity エンティティ
+	void AddComponents(Entity entity);
 };

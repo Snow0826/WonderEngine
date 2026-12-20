@@ -1,20 +1,23 @@
 #pragma once
-#include <IndexAllocator.h>
+#include <RangeAllocator.h>
 #include <Device.h>
 #include <Resource.h>
 #include <Logger.h>
+#include <span>
+#include <algorithm>
 
-/// @brief GPUデータプール
-template<typename T>
-class GPUDataPool final {
+/// @brief GPUデータ範囲プール
+/// @tparam T GPUデータの型
+template <typename T>
+class GPUDataRangePool final {
 public:
 	/// @brief コンストラクタ
 	/// @param device デバイス
 	/// @param capacity プールの容量
 	/// @param name プールの名前
 	/// @param logStream ログストリーム
-	explicit GPUDataPool(Device *device, uint32_t capacity, const std::string &name, std::ofstream &logStream)
-		: indexAllocator_(std::make_unique<IndexAllocator<T>>(capacity)) {
+	explicit GPUDataRangePool(Device *device, uint32_t capacity, const std::string &name, std::ofstream &logStream)
+		: rangeAllocator_(std::make_unique<RangeAllocator>(capacity)) {
 		DescriptorHeap *gpuCbvSrvUavDescriptorHeap = device->GetGpuCbvSrvUavDescriptorHeap();
 
 		// StructuredBufferの作成
@@ -38,37 +41,57 @@ public:
 
 	/// @brief GPUデータを確保する
 	/// @param data 確保するデータ
-	/// @return 割り当てられたインデックス。割り当てに失敗した場合は、valueがstd::numeric_limits<uint32_t>::max()のIndex<T>を返す
-	Index<T> Allocator(const T &data) {
-		Index<T> index = indexAllocator_->Allocate();
-		if (index.value == std::numeric_limits<uint32_t>::max()) {
+	/// @return 割り当てられた範囲。割り当てに失敗した場合は、offsetがstd::numeric_limits<uint32_t>::max()のRangeを返す
+	Range Allocator(std::span<const T> data) {
+		if (data.empty() || data.size() > std::numeric_limits<uint32_t>::max()) {
 			return {};
 		}
 
-		mappedData_[index.value] = data;
-		return index;
+		Range range = rangeAllocator_->Allocate(static_cast<uint32_t>(data.size()));
+		if (!range.IsValid()) {
+			return {};
+		}
+
+		std::copy(data.begin(), data.end(), mappedData_ + range.offset);
+		return range;
 	}
 
 	/// @brief GPUデータを更新する
-	/// @param index 更新するデータのインデックス
+	/// @param range 更新するデータの範囲
 	/// @param data 更新するデータ
-	void Update(Index<T> index, const T &data) {
-		if (index.value == std::numeric_limits<uint32_t>::max()) {
+	void Update(Range range, std::span<const T> data) {
+		if (!range.IsValid() || data.size() != range.count) {
 			return;
 		}
 
-		mappedData_[index.value] = data;
+		const uint32_t capacity = rangeAllocator_->GetCapacity();
+		if (range.offset > capacity || range.count > capacity - range.offset) {
+			return;
+		}
+
+		std::copy(data.begin(), data.end(), mappedData_ + range.offset);
 	}
 
-	/// @brief GPUデータを解放する
-	/// @param index 解放するデータのインデックス
-	void Free(Index<T> index) {
-		if (index.value == std::numeric_limits<uint32_t>::max()) {
+	/// @brief GPUデータを解放する	
+	/// @param range 解放するデータの範囲
+	void Free(Range range) {
+		if (!range.IsValid()) {
 			return;
 		}
 
-		mappedData_[index.value] = {};
-		indexAllocator_->Free(index);
+		const uint32_t capacity = rangeAllocator_->GetCapacity();
+		if (range.offset > capacity || range.count > capacity - range.offset) {
+			return;
+		}
+
+		std::fill_n(mappedData_ + range.offset, range.count, T{});
+		rangeAllocator_->Free(range);
+	}
+
+	/// @brief GPUデータをクリアする
+	void Clear() {
+		rangeAllocator_->Clear();
+		std::memset(mappedData_, 0, sizeof(T) * rangeAllocator_->GetCapacity());
 	}
 
 	/// @brief SRVハンドルを取得する
@@ -78,19 +101,8 @@ public:
 	}
 
 private:
-	std::unique_ptr<IndexAllocator<T>> indexAllocator_;	// インデックスアロケーター
+	std::unique_ptr<RangeAllocator> rangeAllocator_;	// 範囲アロケーター
 	std::unique_ptr<Resource> resource_;	// リソース
 	T *mappedData_ = nullptr;	// マッピングされたデータ
 	uint32_t srvHandle_ = 0;	// SRVハンドル
-};
-
-struct TransformData;
-struct Material;
-struct InstanceData;
-
-/// @brief GPUデータプール群
-struct GPUDataPools final {
-	std::unique_ptr<GPUDataPool<TransformData>> transformDataPool;	// 変換データプール
-	std::unique_ptr<GPUDataPool<Material>> materialPool;			// マテリアルプール
-	std::unique_ptr<GPUDataPool<InstanceData>> instanceDataPool;	// インスタンスデータプール
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include <Entity.h>
 #include <array>
 #include <memory>
 #include <string>
@@ -19,11 +20,12 @@ class PrimitiveGenerator;
 class TreeGenerator;
 class EntityManager;
 class Registry;
-class ComponentDrawerRegistry;
+class ComponentInspectorRegistry;
 class HierarchyWindow;
 class InspectorWindow;
 class SceneViewWindow;
 class GameViewWindow;
+class EntityNameInspector;
 class BlendModeInspector;
 class ModelInspector;
 class PrimitiveInspector;
@@ -34,6 +36,7 @@ class FieldInspector;
 class TransformInspector;
 class UVTransformInspector;
 class MaterialInspector;
+class LeafInfoInspector;
 class InstanceDataInspector;
 class CameraInspector;
 class DirectionalLightInspector;
@@ -50,7 +53,10 @@ class OBBInspector;
 class CapsuleInspector;
 class TransformSystem;
 class MaterialSystem;
+class LeafInfoSystem;
 class InstanceDataSystem;
+class DrawMeshDataSystem;
+class CullingObjectDataSystem;
 class CameraSystem;
 class PhysicalSystem;
 class CollisionSystem;
@@ -137,11 +143,11 @@ protected:
 	/// @brief カメラエンティティを取得する
 	/// @param cameraType カメラの種類
 	/// @return カメラエンティティ
-	uint32_t GetCameraEntity(CameraType cameraType) const { return cameraEntities_[static_cast<uint32_t>(cameraType)]; }
+	Entity GetCameraEntity(CameraType cameraType) const { return cameraEntities_[static_cast<uint32_t>(cameraType)]; }
 
 	/// @brief 平行光源エンティティを取得する
 	/// @return 平行光源エンティティ
-	uint32_t GetDirectionalLightEntity() const { return directionalLightEntity_; }
+	Entity GetDirectionalLightEntity() const { return directionalLightEntity_; }
 
 private:
 	/// @brief ウィンドウ
@@ -154,6 +160,7 @@ private:
 
 	/// @brief インスペクター
 	struct Inspectors final {
+		std::unique_ptr<EntityNameInspector> entityNameInspector;				// エンティティ名インスペクター
 		std::unique_ptr<BlendModeInspector> blendModeInspector;					// ブレンドモードインスペクター
 		std::unique_ptr<ModelInspector> modelInspector;							// モデルインスペクター
 		std::unique_ptr<PrimitiveInspector> primitiveInspector;					// プリミティブインスペクター
@@ -164,6 +171,7 @@ private:
 		std::unique_ptr<TransformInspector> transformInspector;					// 変換データインスペクター
 		std::unique_ptr<UVTransformInspector> uvTransformInspector;				// UV変換データインスペクター
 		std::unique_ptr<MaterialInspector> materialInspector;					// マテリアルインスペクター
+		std::unique_ptr<LeafInfoInspector> leafInfoInspector;					// 葉情報インスペクター
 		std::unique_ptr<InstanceDataInspector> instanceDataInspector;			// インスタンスデータインスペクター
 		std::unique_ptr<CameraInspector> cameraInspector;						// カメラインスペクター
 		std::unique_ptr<DirectionalLightInspector> directionalLightInspector;	// 平行光源インスペクター
@@ -182,47 +190,50 @@ private:
 
 	/// @brief システム
 	struct Systems final {
-		std::unique_ptr<TransformSystem> transformSystem;			// 変換システム
-		std::unique_ptr<MaterialSystem> materialSystem;				// マテリアルシステム
-		std::unique_ptr<InstanceDataSystem> instanceDataSystem;		// インスタンスデータシステム
-		std::unique_ptr<CameraSystem> cameraSystem;					// カメラシステム
-		std::unique_ptr<PhysicalSystem> physicalSystem;				// 物理システム
-		std::unique_ptr<CollisionSystem> collisionSystem;			// 衝突システム
-		std::unique_ptr<AnimationSystem> animationSystem;			// アニメーションシステム
-		std::unique_ptr<AABBRenderSystem> aabbRenderSystem;			// AABBの描画システム
-		std::unique_ptr<SphereRenderSystem> sphereRenderSystem;		// 球の描画システム
-		std::unique_ptr<PlaneRenderSystem> planeRenderSystem;		// 平面の描画システム
-		std::unique_ptr<OBBRenderSystem> obbRenderSystem;			// OBBの描画システム
-		std::unique_ptr<CapsuleRenderSystem> capsuleRenderSystem;	// カプセルの描画システム
-		std::unique_ptr<FrustumRenderSystem> frustumRenderSystem;	// 視錐台の描画システム
-		std::unique_ptr<SkeletonRenderSystem> skeletonRenderSystem;	// スケルトンの描画システム
+		std::unique_ptr<TransformSystem> transformSystem;					// 変換システム
+		std::unique_ptr<MaterialSystem> materialSystem;						// マテリアルシステム
+		std::unique_ptr<LeafInfoSystem> leafInfoSystem;						// 葉情報システム
+		std::unique_ptr<InstanceDataSystem> instanceDataSystem;				// インスタンスデータシステム
+		std::unique_ptr<DrawMeshDataSystem> drawMeshDataSystem;				// 描画メッシュデータシステム
+		std::unique_ptr<CullingObjectDataSystem> cullingObjectDataSystem;	// カリングオブジェクトデータシステム
+		std::unique_ptr<CameraSystem> cameraSystem;							// カメラシステム
+		std::unique_ptr<PhysicalSystem> physicalSystem;						// 物理システム
+		std::unique_ptr<CollisionSystem> collisionSystem;					// 衝突システム
+		std::unique_ptr<AnimationSystem> animationSystem;					// アニメーションシステム
+		std::unique_ptr<AABBRenderSystem> aabbRenderSystem;					// AABBの描画システム
+		std::unique_ptr<SphereRenderSystem> sphereRenderSystem;				// 球の描画システム
+		std::unique_ptr<PlaneRenderSystem> planeRenderSystem;				// 平面の描画システム
+		std::unique_ptr<OBBRenderSystem> obbRenderSystem;					// OBBの描画システム
+		std::unique_ptr<CapsuleRenderSystem> capsuleRenderSystem;			// カプセルの描画システム
+		std::unique_ptr<FrustumRenderSystem> frustumRenderSystem;			// 視錐台の描画システム
+		std::unique_ptr<SkeletonRenderSystem> skeletonRenderSystem;			// スケルトンの描画システム
 	};
 
-	using CameraEntities = std::array<uint32_t, static_cast<uint32_t>(CameraType::kCountOfCameraType)>;
-	SceneManager *sceneManager_ = nullptr;								// シーンマネージャー
-	Windows windows_;													// ウィンドウ
-	Inspectors inspectors_;												// インスペクター
-	Systems systems_;													// システム
-	std::unique_ptr<SpriteManager> spriteManager_;						// スプライトマネージャー
-	std::unique_ptr<TextManager> textManager_;							// テキストマネージャー
-	std::unique_ptr<FootprintManager> footprintManager_;				// フットプリントマネージャー
-	std::unique_ptr<DebugRenderer> debugRenderer_;						// デバッグレンダラー
-	std::unique_ptr<PrimitiveGenerator> primitiveGenerator_;			// プリミティブジェネレーター
-	std::unique_ptr<TreeGenerator> treeGenerator_;						// 木の生成器
-	std::unique_ptr<EntityManager> entityManager_;						// エンティティマネージャー
-	std::unique_ptr<Registry> registry_;								// レジストリ
-	std::unique_ptr<ComponentDrawerRegistry> componentDrawerRegistry_;	// コンポーネント描画関数レジストリ
-	std::unique_ptr<SelectionContext> selection_;						// 選択コンテキスト
-	std::unique_ptr<BitmapFont> bitmapFont_;							// ビットマップフォント
-	std::unique_ptr<Fade> fade_;										// フェード
-	std::unique_ptr<Grid> grid_;										// グリッド
-	std::unique_ptr<DebugCamera> debugCamera_;							// デバッグカメラ
-	bool isDebugCameraActive_ = false;									// デバッグカメラの有効フラグ
-	CameraEntities cameraEntities_{};									// カメラエンティティリスト
-	uint32_t directionalLightEntity_ = 0;								// 平行光源のエンティティ
+	using CameraEntities = std::array<Entity, static_cast<uint32_t>(CameraType::kCountOfCameraType)>;
+	SceneManager *sceneManager_ = nullptr;										// シーンマネージャー
+	Windows windows_;															// ウィンドウ
+	Inspectors inspectors_;														// インスペクター
+	Systems systems_;															// システム
+	std::unique_ptr<SpriteManager> spriteManager_;								// スプライトマネージャー
+	std::unique_ptr<TextManager> textManager_;									// テキストマネージャー
+	std::unique_ptr<FootprintManager> footprintManager_;						// フットプリントマネージャー
+	std::unique_ptr<DebugRenderer> debugRenderer_;								// デバッグレンダラー
+	std::unique_ptr<PrimitiveGenerator> primitiveGenerator_;					// プリミティブジェネレーター
+	std::unique_ptr<TreeGenerator> treeGenerator_;								// 木の生成器
+	std::unique_ptr<EntityManager> entityManager_;								// エンティティマネージャー
+	std::unique_ptr<Registry> registry_;										// レジストリ
+	std::unique_ptr<ComponentInspectorRegistry> componentInspectorRegistry_;	// コンポーネントインスペクターレジストリ
+	std::unique_ptr<SelectionContext> selection_;								// 選択コンテキスト
+	std::unique_ptr<BitmapFont> bitmapFont_;									// ビットマップフォント
+	std::unique_ptr<Fade> fade_;												// フェード
+	std::unique_ptr<Grid> grid_;												// グリッド
+	std::unique_ptr<DebugCamera> debugCamera_;									// デバッグカメラ
+	bool isDebugCameraActive_ = false;											// デバッグカメラの有効フラグ
+	CameraEntities cameraEntities_{};											// カメラエンティティリスト
+	Entity directionalLightEntity_ = 0;											// 平行光源のエンティティ
 
 	/// @brief カメラエンティティを設定する
 	/// @param cameraType カメラの種類
 	/// @param entity カメラエンティティ
-	void SetCameraEntity(CameraType cameraType, uint32_t entity) { cameraEntities_[static_cast<uint32_t>(cameraType)] = entity; }
+	void SetCameraEntity(CameraType cameraType, Entity entity) { cameraEntities_[static_cast<uint32_t>(cameraType)] = entity; }
 };

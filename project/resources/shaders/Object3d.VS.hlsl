@@ -18,6 +18,7 @@ struct InstanceData
 {
     uint transformIndex;
     uint materialIndex;
+    uint leafInfoIndex;
 };
 
 struct Transform
@@ -51,6 +52,7 @@ VertexShaderOutput main(VertexShaderInput input, uint instanceId : SV_InstanceID
     uint instanceIndex = gInstanceIndices[gInstanceOffset + instanceId];
     uint transformIndex = gInstanceData[instanceIndex].transformIndex;
     uint materialIndex = gInstanceData[instanceIndex].materialIndex;
+    uint leafInfoIndex = gInstanceData[instanceIndex].leafInfoIndex;
     Transform transform = gTransforms[transformIndex];
     float4x4 scaleMatrix = MakeScaleMatrix(transform.scale);
     float4x4 rotateMatrix = MakeRotateMatrix(transform.rotate);
@@ -67,6 +69,7 @@ VertexShaderOutput main(VertexShaderInput input, uint instanceId : SV_InstanceID
     output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
     output.worldPosition = worldPosition.xyz;
     output.materialIndex = materialIndex;
+    output.leafInfoIndex = leafInfoIndex;
     return output;
 }
 

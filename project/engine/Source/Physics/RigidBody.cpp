@@ -9,20 +9,22 @@
 
 void PhysicalSystem::Update(float deltaTime) {
 	TransformSystem transformSystem{ registry_ };
-	registry_->ForEach<RigidBody>([&](uint32_t entity, RigidBody *rigidBody) {
+	registry_->ForEach<RigidBody>([&](Entity entity, RigidBody *rigidBody) {
 		// 力から加速度を計算
 		Vector3 acceleration = rigidBody->force / rigidBody->mass;
 		// 速度の更新
 		rigidBody->velocity += acceleration * deltaTime;
 		// 位置の更新
-		EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entity);
-		QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity);
-		if (eulerTransform) {
+		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
 			eulerTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
-		} else if (quaternionTransform) {
+			TransformData transformData = TransformSystem::EulerTransformToTransformData(*eulerTransform, registry_->HasComponent<EnableBillboard>(entity));
+			registry_->AddComponent(entity, transformData);
+		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
 			quaternionTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
+			TransformData transformData = TransformSystem::QuaternionTransformToTransformData(*quaternionTransform, registry_->HasComponent<EnableBillboard>(entity));
+			registry_->AddComponent(entity, transformData);
 		}
 
 		Vector3 r = Vector3{ 0.0f, rigidBody->radius, 0.0f };	// 力の作用点ベクトル
@@ -40,9 +42,9 @@ void PhysicalSystem::Update(float deltaTime) {
 		}, exclude<Disabled>());
 }
 
-void PhysicalSystem::Reflect(float deltaTime, uint32_t entityA, uint32_t entityB) {
-	Collision::Sphere *sphere = registry_->GetComponent<Collision::Sphere>(entityA);
-	Collision::Plane *plane = registry_->GetComponent<Collision::Plane>(entityB);
+void PhysicalSystem::Reflect(float deltaTime, Entity entityA, Entity entityB) {
+	auto sphere = registry_->GetComponent<Collision::Sphere>(entityA);
+	auto plane = registry_->GetComponent<Collision::Plane>(entityB);
 	if (sphere && plane) {
 		if (IsCollision(*sphere, *plane)) {
 			// 貫通深度の計算
@@ -54,8 +56,8 @@ void PhysicalSystem::Reflect(float deltaTime, uint32_t entityA, uint32_t entityB
 			}
 
 			// 貫通を修正
-			EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entityA);
-			QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entityA);
+			auto eulerTransform = registry_->GetComponent<EulerTransform>(entityA);
+			auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entityA);
 			if (eulerTransform) {
 				eulerTransform->translate += plane->normal * penetration;
 			} else if (quaternionTransform) {
@@ -63,7 +65,7 @@ void PhysicalSystem::Reflect(float deltaTime, uint32_t entityA, uint32_t entityB
 			}
 
 			// 剛体の取得
-			RigidBody *rigidBody = registry_->GetComponent<RigidBody>(entityA);
+			auto rigidBody = registry_->GetComponent<RigidBody>(entityA);
 			if (!rigidBody) {
 				return;
 			}
@@ -85,9 +87,9 @@ void PhysicalSystem::Reflect(float deltaTime, uint32_t entityA, uint32_t entityB
 	}
 }
 
-void PhysicalSystem::ReflectImpulse(float deltaTime, uint32_t entityA, uint32_t entityB) {
-	Collision::Sphere *sphere = registry_->GetComponent<Collision::Sphere>(entityA);
-	Collision::Plane *plane = registry_->GetComponent<Collision::Plane>(entityB);
+void PhysicalSystem::ReflectImpulse(float deltaTime, Entity entityA, Entity entityB) {
+	auto sphere = registry_->GetComponent<Collision::Sphere>(entityA);
+	auto plane = registry_->GetComponent<Collision::Plane>(entityB);
 	if (sphere && plane) {
 		if (IsCollision(*sphere, *plane)) {
 			// 貫通深度の計算
@@ -99,8 +101,8 @@ void PhysicalSystem::ReflectImpulse(float deltaTime, uint32_t entityA, uint32_t 
 			}
 
 			// 貫通を修正
-			EulerTransform *eulerTransform = registry_->GetComponent<EulerTransform>(entityA);
-			QuaternionTransform *quaternionTransform = registry_->GetComponent<QuaternionTransform>(entityA);
+			auto eulerTransform = registry_->GetComponent<EulerTransform>(entityA);
+			auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entityA);
 			if (eulerTransform) {
 				eulerTransform->translate += plane->normal * penetration;
 			} else if (quaternionTransform) {
@@ -108,7 +110,7 @@ void PhysicalSystem::ReflectImpulse(float deltaTime, uint32_t entityA, uint32_t 
 			}
 
 			// 剛体の取得
-			RigidBody *rigidBody = registry_->GetComponent<RigidBody>(entityA);
+			auto rigidBody = registry_->GetComponent<RigidBody>(entityA);
 			if (!rigidBody) {
 				return;
 			}
@@ -147,11 +149,10 @@ Matrix3x3 PhysicalSystem::MakeBoxInertiaTensor(float mass, const Vector3 &size) 
 	return inertiaTensor;
 }
 
-void RigidBodyInspector::Draw([[maybe_unused]] uint32_t entity) {
+void RigidBodyInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("RigidBody")) {
-		RigidBody *rigidBody = registry_->GetComponent<RigidBody>(entity);
-		if (rigidBody) {
+		if (auto rigidBody = registry_->GetComponent<RigidBody>(entity)) {
 			ImGui::DragFloat3("Force", &rigidBody->force.x, 0.1f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat3("Velocity", &rigidBody->velocity.x, 0.1f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat3("AngularMomentum", &rigidBody->angularMomentum.x, 0.1f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());

@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <Entity.h>
 
 class Registry;
 class SpriteManager;
@@ -31,7 +32,7 @@ public:
 private:
 	Registry *registry_ = nullptr;				// レジストリ
 	SpriteManager *spriteManager_ = nullptr;	// スプライトマネージャー
-	std::vector<uint32_t> digitEntities_;		// 桁のエンティティリスト
+	std::vector<Entity> digitEntities_;			// 桁のエンティティリスト
 	std::vector<uint32_t> textureHandles_;		// テクスチャハンドルリスト
 	static inline constexpr uint32_t kDigitCount = 2;	// 桁数
 };

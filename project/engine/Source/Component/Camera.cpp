@@ -6,7 +6,7 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-PerViewData MakePerView(const Camera &camera, const QuaternionTransform &transform) {
+PerViewData MakePerView(const Camera &camera, const CommonTransform &transform) {
 	PerViewData perViewData;
 	perViewData.view = transform.worldMatrix.inverse();
 	perViewData.projection = MakePerspectiveFovMatrix(camera.fovY, camera.aspectRatio, camera.nearZ, camera.farZ);
@@ -14,7 +14,7 @@ PerViewData MakePerView(const Camera &camera, const QuaternionTransform &transfo
 	return perViewData;
 }
 
-void CameraSystem::SwitchRenderingCamera(uint32_t cameraEntity) {
+void CameraSystem::SwitchRenderingCamera(Entity cameraEntity) {
 	// RenderingCameraコンポーネントを無効化
 	registry_->ClearComponent<RenderingCamera>();
 
@@ -22,11 +22,10 @@ void CameraSystem::SwitchRenderingCamera(uint32_t cameraEntity) {
 	registry_->AddComponent(cameraEntity, RenderingCamera{});
 }
 
-void CameraInspector::Draw([[maybe_unused]] uint32_t entity) {
+void CameraInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Camera")) {
-		Camera *camera = registry_->GetComponent<Camera>(entity);
-		if (camera) {
+		if (auto camera = registry_->GetComponent<Camera>(entity)) {
 			ImGui::DragFloat("fovY", &camera->fovY, 0.01f, 1.0f, 179.0f);
 			ImGui::DragFloat("aspectRatio", &camera->aspectRatio, 0.01f, 0.1f, 10.0f);
 			ImGui::DragFloat("nearZ", &camera->nearZ, 0.01f, 0.01f, camera->farZ - 0.01f);

@@ -5,11 +5,10 @@
 #include <imgui.h>
 #endif // USE_IMGUI
 
-void SpotLightInspector::Draw([[maybe_unused]] uint32_t entity) {
+void SpotLightInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("SpotLight")) {
-		SpotLight *spotLight = registry_->GetComponent<SpotLight>(entity);
-		if (spotLight) {
+		if (auto spotLight = registry_->GetComponent<SpotLight>(entity)) {
 			ImGui::ColorEdit4("color", &spotLight->color.x);
 			ImGui::DragFloat3("position", &spotLight->position.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat("intensity", &spotLight->intensity, 0.01f, 0.0f, std::numeric_limits<float>::max());

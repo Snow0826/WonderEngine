@@ -99,18 +99,22 @@ void ParticleManager::CreateParticleGroup(const std::string &name, MeshType mesh
 }
 
 ParticleGroup ParticleManager::FindParticleGroup(const std::string &name) {
-	if (particleGroups_.contains(name)) {
-		return particleGroups_.at(name);
+	auto it = particleGroups_.find(name);
+	if (it == particleGroups_.end()) {
+		return ParticleGroup{};
 	}
-	return ParticleGroup{};
+	return it->second;
 }
 
 Resource *ParticleManager::GetParticleResource(uint32_t handle) {
+	if (handle >= particleResources_.size()) {
+		return nullptr;
+	}
 	return particleResources_[handle].get();
 }
 
 void ParticleManager::UpdateEmitterSphere(float deltaTime) {
-	registry_->ForEach<EmitterSphere>([&](uint32_t entity, EmitterSphere *emitterSphere) {
+	registry_->ForEach<EmitterSphere>([&](Entity entity, EmitterSphere *emitterSphere) {
 		emitterSphere->frequencyTime += deltaTime;
 		if (emitterSphere->frequency <= emitterSphere->frequencyTime) {
 			emitterSphere->frequencyTime -= emitterSphere->frequency;
@@ -121,11 +125,10 @@ void ParticleManager::UpdateEmitterSphere(float deltaTime) {
 		}, exclude<Disabled>());
 }
 
-void ParticleGroupInspector::Draw([[maybe_unused]] uint32_t entity) {
+void ParticleGroupInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("ParticleGroup")) {
-		ParticleGroup *particleGroup = registry_->GetComponent<ParticleGroup>(entity);
-		if (particleGroup) {
+		if (auto particleGroup = registry_->GetComponent<ParticleGroup>(entity)) {
 			particleGroup->textureHandle = textureManager_->EditTexture("Texture", particleGroup->textureFileName);
 		}
 		ImGui::TreePop();
@@ -133,11 +136,10 @@ void ParticleGroupInspector::Draw([[maybe_unused]] uint32_t entity) {
 #endif // USE_IMGUI
 }
 
-void EmitterSphereInspector::Draw([[maybe_unused]] uint32_t entity) {
+void EmitterSphereInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("EmitterSphere")) {
-		EmitterSphere *emitterSphere = registry_->GetComponent<EmitterSphere>(entity);
-		if (emitterSphere) {
+		if (auto emitterSphere = registry_->GetComponent<EmitterSphere>(entity)) {
 			ImGui::DragFloat3("Translate", &emitterSphere->translate.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat("Radius", &emitterSphere->radius, 0.01f, 0.0f, std::numeric_limits<float>::max());
 			ImGui::DragInt("Count", reinterpret_cast<int *>(&emitterSphere->count), 1.0f, 1, std::numeric_limits<int>::max());
@@ -150,11 +152,10 @@ void EmitterSphereInspector::Draw([[maybe_unused]] uint32_t entity) {
 #endif // USE_IMGUI
 }
 
-void FieldInspector::Draw([[maybe_unused]] uint32_t entity) {
+void FieldInspector::Draw([[maybe_unused]] Entity entity) {
 #ifdef USE_IMGUI
 	if (ImGui::TreeNode("Field")) {
-		Field *field = registry_->GetComponent<Field>(entity);
-		if (field) {
+		if (auto field = registry_->GetComponent<Field>(entity)) {
 			ImGui::DragFloat3("AreaMin", &field->area.min.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat3("AreaMax", &field->area.max.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());
 			ImGui::DragFloat3("Acceleration", &field->acceleration.x, 0.01f, std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max());

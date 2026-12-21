@@ -475,7 +475,7 @@ private:
 	static inline constexpr uint32_t kMaxSdBoxData = 1;					// 最大ボックスSDF数
 	static inline constexpr uint32_t kMaxSdSphereData = 1;				// 最大球状SDF数
 	static inline constexpr uint32_t kMaxObject = 3000;					// 最大オブジェクト数
-	static inline constexpr uint32_t kMaxInstances = 12000000;			// 最大インスタンス数
+	static inline constexpr uint32_t kMaxInstances = 5000000;			// 最大インスタンス数
 	static inline constexpr uint32_t kMaxMeshes = 3000;					// 最大メッシュ数
 	static inline constexpr uint32_t kMaxFootprint = 1;					// 最大フットプリント数
 	static inline constexpr uint32_t kMaxCommandPerQueue = 1024;		// コマンドキューあたりの最大コマンド数

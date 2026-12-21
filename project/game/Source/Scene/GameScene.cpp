@@ -88,6 +88,7 @@ void GameScene::OnInitialize() {
 				}
 			}
 		}
+		Logger::Log(*logStream, "LeafCount: " + std::to_string(leafTransforms[i].size()) + "\n");
 	}
 
 	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");

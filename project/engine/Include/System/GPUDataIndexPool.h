@@ -75,6 +75,7 @@ public:
 	void Clear() {
 		indexAllocator_->Clear();
 		std::memset(mappedData_, 0, sizeof(T) * indexAllocator_->GetCapacity());
+		count_ = 0;
 	}
 
 	/// @brief GPUデータを取得する
@@ -84,8 +85,8 @@ public:
 		return mappedData_[index.value];
 	}
 
-	/// @brief データの数を取得する
-	/// @return データの数
+	/// @brief 現在のデータ数を取得する
+	/// @return 現在のデータ数
 	uint32_t GetCount() const {
 		return count_;
 	}
@@ -100,7 +101,7 @@ private:
 	std::unique_ptr<IndexAllocator<T>> indexAllocator_;	// インデックスアロケーター
 	std::unique_ptr<Resource> resource_;	// リソース
 	T *mappedData_ = nullptr;	// マッピングされたデータ
-	uint32_t count_ = 0;		// データの数
+	uint32_t count_ = 0;		// 現在のデータ数
 	uint32_t srvHandle_ = 0;	// SRVハンドル
 };
 

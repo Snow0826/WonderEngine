@@ -149,7 +149,6 @@ void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, u
 		};
 		leaves_.emplace_back(leaf);
 	}
-	Logger::Log(*logStream_, "Number of leaves: " + std::to_string(leaves_.size()) + "\n");
 }
 
 void TreeGenerator::GenerateRootBranch() {

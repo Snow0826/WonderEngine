@@ -283,6 +283,13 @@ void BaseScene::Update(float deltaTime) {
 #ifdef USE_IMGUI
 	// ワールドの編集
 	world->Edit();
+	ImGui::Text("TransformCount: %u", gpuDataPools->transformDataPool->GetCount());
+	ImGui::Text("MaterialCount: %u", gpuDataPools->materialPool->GetCount());
+	ImGui::Text("LeafInfoCount: %u", gpuDataPools->leafInfoPool->GetCount());
+	ImGui::Text("InstanceCount: %u", gpuDataPools->instanceDataPool->GetCount());
+	ImGui::Text("MeshCount: %u", gpuDataPools->drawMeshDataPool->GetCount());
+	ImGui::Text("ObjectCount: %u", gpuDataPools->cullingObjectDataPool->GetCount());
+	ImGui::Text("VertexCount: %u", gpuDataPools->vertexDataForAABBPool->GetCount());
 
 	// ウィンドウの表示切り替え
 	windows_.hierarchyWindow->Edit();

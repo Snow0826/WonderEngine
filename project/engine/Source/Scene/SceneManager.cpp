@@ -90,9 +90,9 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 
 	// GPUデータプール群の生成
 	timer.Begin();
-	constexpr uint32_t kMaxTransform = 12000000;	// 最大変換データ数
-	constexpr uint32_t kMaxMaterial = 10;			// 最大マテリアル数
-	constexpr uint32_t kMaxVertices = 1000000;		// 最大頂点数
+	constexpr uint32_t kMaxTransform = 5000000;	// 最大変換データ数
+	constexpr uint32_t kMaxMaterial = 10;		// 最大マテリアル数
+	constexpr uint32_t kMaxVertices = 100000;	// 最大頂点数
 	gpuDataPools_ = std::make_unique<GPUDataPools>();
 	gpuDataPools_->transformDataPool = std::make_unique<GPUDataIndexPool<TransformData>>(device, kMaxTransform, "Transform", *logStream);
 	gpuDataPools_->materialPool = std::make_unique<GPUDataIndexPool<MaterialForGPU>>(device, kMaxMaterial, "Material", *logStream);

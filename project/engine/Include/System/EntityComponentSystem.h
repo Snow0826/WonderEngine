@@ -47,11 +47,8 @@ public:
 template<typename T>
 class ComponentPool final : public IComponentPool {
 public:
-	ComponentPool() {
-		dense_.reserve(kMaxEntity);
-		entityIndices_.reserve(kMaxEntity);
-		sparse_.reserve(kMaxEntity);
-	}
+	/// @brief コンストラクタ
+	ComponentPool() = default;
 
 	/// @brief コンポーネントの追加
 	/// @param entityIndex エンティティのインデックス
@@ -126,7 +123,6 @@ public:
 
 private:
 	static inline constexpr uint32_t kInvalid = std::numeric_limits<uint32_t>::max();	// 無効なインデックス値
-	static inline constexpr uint32_t kMaxEntity = 1000000;	// 最大エンティティ数
 	std::vector<T> dense_;					// 実データの配列
 	std::vector<uint32_t> entityIndices_;	// エンティティのインデックスの配列
 	std::vector<uint32_t> sparse_;			// スパース配列

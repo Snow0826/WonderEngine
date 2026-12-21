@@ -52,6 +52,7 @@ public:
 			return {};
 		}
 
+		count_ += range.count;
 		std::copy(data.begin(), data.end(), mappedData_ + range.offset);
 		return range;
 	}
@@ -84,6 +85,7 @@ public:
 			return;
 		}
 
+		count_ -= range.count;
 		std::fill_n(mappedData_ + range.offset, range.count, T{});
 		rangeAllocator_->Free(range);
 	}
@@ -92,6 +94,13 @@ public:
 	void Clear() {
 		rangeAllocator_->Clear();
 		std::memset(mappedData_, 0, sizeof(T) * rangeAllocator_->GetCapacity());
+		count_ = 0;
+	}
+
+	/// @brief 現在のデータ数を取得する
+	/// @return 現在のデータ数
+	uint32_t GetCount() const {
+		return count_;
 	}
 
 	/// @brief SRVハンドルを取得する
@@ -104,5 +113,6 @@ private:
 	std::unique_ptr<RangeAllocator> rangeAllocator_;	// 範囲アロケーター
 	std::unique_ptr<Resource> resource_;	// リソース
 	T *mappedData_ = nullptr;	// マッピングされたデータ
+	uint32_t count_ = 0;		// 現在のデータ数
 	uint32_t srvHandle_ = 0;	// SRVハンドル
 };

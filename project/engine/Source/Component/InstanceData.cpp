@@ -14,10 +14,12 @@ void InstanceDataSystem::TransferInstanceData(GPUDataIndexPool<InstanceDataForGP
 
 InstanceDataForGPU InstanceDataSystem::InstanceDataForCPUToInstanceDataForGPU(const InstanceDataForCPU &instanceDataForCPU) {
 	auto transformIndex = registry_->GetComponent<Index<TransformData>>(instanceDataForCPU.transformEntity);
+	auto parentTransformIndex = registry_->GetComponent<Index<TransformData>>(instanceDataForCPU.parentTransformEntity);
 	auto materialIndex = registry_->GetComponent<Index<MaterialForGPU>>(instanceDataForCPU.materialEntity);
 	auto leafInfoIndex = registry_->GetComponent<Index<LeafInfoForGPU>>(instanceDataForCPU.leafInfoEntity);
 	return InstanceDataForGPU{
 		.transformIndex = transformIndex ? transformIndex->value : std::numeric_limits<uint32_t>::max(),
+		.parentTransformIndex = parentTransformIndex ? parentTransformIndex->value : std::numeric_limits<uint32_t>::max(),
 		.materialIndex = materialIndex ? materialIndex->value : std::numeric_limits<uint32_t>::max(),
 		.leafInfoIndex = leafInfoIndex ? leafInfoIndex->value : std::numeric_limits<uint32_t>::max(),
 	};

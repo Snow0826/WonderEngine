@@ -112,8 +112,7 @@ Renderer::Renderer(Device *device)
 	, calculateInstanceOffsetRootSignature_(device->GetCalculateInstanceOffsetRootSignature())
 	, setInstanceCountRootSignature_(device->GetSetInstanceCountRootSignature())
 	, setInstanceIndexRootSignature_(device->GetSetInstanceIndexRootSignature())
-	, footprintRootSignature_(device->GetFootprintRootSignature())
-	, footprintMapRootSignature_(device->GetFootprintMapRootSignature()) {
+	, footprintRootSignature_(device->GetFootprintRootSignature()) {
 }
 
 Renderer::~Renderer() = default;
@@ -314,10 +313,6 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	// フットプリントのシェーダーのコンパイル
 	Microsoft::WRL::ComPtr<IDxcBlob> footprintCSBlob = PipelineState::CompileShader(logStream, L"resources/shaders/FootprintStamp.CS.hlsl", L"cs_6_0", dxcUtils, dxcCompiler, includeHandler);
 	assert(footprintCSBlob);
-
-	// フットプリントマップのシェーダーのコンパイル
-	Microsoft::WRL::ComPtr<IDxcBlob> footprintMapCSBlob = PipelineState::CompileShader(logStream, L"resources/shaders/FootprintMap.CS.hlsl", L"cs_6_0", dxcUtils, dxcCompiler, includeHandler);
-	assert(footprintMapCSBlob);
 
 	std::array<Microsoft::WRL::ComPtr<IDxcBlob>, static_cast<uint32_t>(PostEffect::kCountOfPostEffect)> postEffectPSBlob;
 	for (size_t i = 0; i < static_cast<size_t>(PostEffect::kCountOfPostEffect); i++) {
@@ -568,13 +563,6 @@ void Renderer::Initialize(std::ofstream &logStream) {
 	Logger::Log(logStream, "Create FootprintPipelineState\n");
 	footprintPipelineState_->SetName(L"FootprintPipelineState");
 
-	// フットプリントマップ用パイプラインステートの生成
-	footprintMapPipelineState_ = PipelineState()
-		.SetComputeShader(footprintMapCSBlob->GetBufferPointer(), footprintMapCSBlob->GetBufferSize())	// コンピュートシェーダー
-		.Create(device_->GetDevice(), footprintMapRootSignature_);
-	Logger::Log(logStream, "Create FootprintMapPipelineState\n");
-	footprintMapPipelineState_->SetName(L"FootprintMapPipelineState");
-
 	// コマンドシグネチャの引数設定
 	D3D12_INDIRECT_ARGUMENT_DESC argumentDescList[4] = {};
 	argumentDescList[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
@@ -659,15 +647,6 @@ void Renderer::Render() {
 
 	// フットプリントの実行
 	Footprint();
-
-	// 結果マップの読み込み
-	if (world_->IsResult()) {
-		LoadResultMap();
-		world_->SetResult(false);
-	}
-
-	// フットプリントマップのコピー
-	world_->CopyFootprintMapBuffer();
 
 	// シーンビューの描画
 	RenderSceneView();
@@ -1063,39 +1042,25 @@ void Renderer::Footprint() {
 
 	uint32_t footprintMapCounter = 0;
 	registry_->ForEach<FootprintMap>([&](Entity entity, FootprintMap *footprintMap) {
-		std::string textureFilePath;
+		std::string textureName;
 		if (auto model = registry_->GetComponent<Model>(entity)) {
 			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
 			if (modelAsset) {
-				textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
+				textureName = modelAsset->modelData.materials.back().textureName;
 			}
 		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
-			textureFilePath = primitive->textureFilePath;
+			textureName = primitive->textureName;
 		}
 
-		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-		// ゲーム終了時はUAVをクリア
-		if (isGameFinished_) {
-			float clearColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-			commandList_->ClearUnorderedAccessViewFloat(
-				gpuCbvSrvUavDescriptorHeap_->GetGPUDescriptorHandle(textureManager_->GetTextureWriteHandle(textureFilePath)),
-				cpuCbvSrvUavDescriptorHeap_->GetCPUDescriptorHandle(textureManager_->GetTextureWriteHandle(textureFilePath)),
-				textureManager_->GetTextureResource(textureFilePath)->GetResource(),
-				clearColor,
-				0,
-				nullptr
-			);
-			isGameFinished_ = false;
-		}
+		textureManager_->GetTextureResource(textureName)->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 		// フットプリント用CBVを設定
 		world_->GetConstantBuffer(ConstantBufferType::kFootprintMap)->BindToCompute(0, footprintMapCounter);
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, textureManager_->GetTextureWriteHandle(textureFilePath));
+		gpuCbvSrvUavDescriptorHeap_->BindToCompute(2, textureManager_->GetTextureWriteHandle(textureName));
 
 		// ルートパラメータに基点座標を設定
-		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Width) + 31) / 32;
-		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Height) + 31) / 32;
+		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureName).Width) + 31) / 32;
+		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureName).Height) + 31) / 32;
 		if (groupsZ > 0) {
 			commandList_->Dispatch(groupsX, groupsY, groupsZ);
 		} else {
@@ -1103,41 +1068,8 @@ void Renderer::Footprint() {
 		}
 
 		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		textureManager_->GetTextureResource(textureName)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		footprintMapCounter++;
-		}, exclude<Disabled>());
-}
-
-void Renderer::LoadResultMap() {
-	// RootSignatureとPipelineStateの設定
-	commandList_->SetComputeRootSignature(footprintMapRootSignature_);
-	commandList_->SetPipelineState(footprintMapPipelineState_.Get());
-
-	registry_->ForEach<FootprintMap>([&](Entity entity, FootprintMap *footprintMap) {
-		std::string textureFilePath;
-		if (auto model = registry_->GetComponent<Model>(entity)) {
-			ModelAsset *modelAsset = modelManager_->FindModel(model->name);
-			if (modelAsset) {
-				textureFilePath = modelAsset->modelData.materials.back().textureFilePath;
-			}
-		} else if (auto primitive = registry_->GetComponent<Primitive>(entity)) {
-			textureFilePath = primitive->textureFilePath;
-		}
-
-		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-		// フットプリント用CBVを設定
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(0, textureManager_->GetTextureReadHandle(textureFilePath));
-		gpuCbvSrvUavDescriptorHeap_->BindToCompute(1, world_->GetFootprintMapHandle());
-
-		// ルートパラメータに基点座標を設定
-		uint32_t groupsX = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Width) + 31) / 32;
-		uint32_t groupsY = (static_cast<uint32_t>(textureManager_->GetResourceDesc(textureFilePath).Height) + 31) / 32;
-		commandList_->Dispatch(groupsX, groupsY, 1);
-
-		// フットプリントマップテクスチャをSRVに遷移
-		textureManager_->GetTextureResource(textureFilePath)->TransitionBarrier(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}, exclude<Disabled>());
 }
 

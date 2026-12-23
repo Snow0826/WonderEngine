@@ -83,9 +83,6 @@ public:
 	/// @param footprintManager フットプリントマネージャー
 	void SetFootprintManager(FootprintManager *footprintManager);
 
-	/// @brief ゲーム終了フラグをセットする
-	void SetGameFinished() { isGameFinished_ = true; }
-
 	/// @brief シーンビューの表示フラグをセットする
 	/// @param visible 表示フラグ
 	void SetSceneViewVisible(bool visible) { isSceneViewVisible_ = visible; }
@@ -144,7 +141,6 @@ private:
 	ID3D12RootSignature *setInstanceCountRootSignature_ = nullptr;				// インスタンス数の反映用ルートシグネチャ
 	ID3D12RootSignature *setInstanceIndexRootSignature_ = nullptr;				// インスタンスインデックスの反映用ルートシグネチャ
 	ID3D12RootSignature *footprintRootSignature_ = nullptr;						// フットプリント用ルートシグネチャ
-	ID3D12RootSignature *footprintMapRootSignature_ = nullptr;					// フットプリントマップ用ルートシグネチャ
 	MeshPipelineState meshPipelineState_;															// Mesh用パイプラインステート
 	MeshPipelineState meshParticlePipelineState_;													// MeshParticle用パイプラインステート
 	BlendPipelineState spritePipelineState_;														// Sprite用パイプラインステート
@@ -166,7 +162,6 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState>	setInstanceCountPipelineState_ = nullptr;			// インスタンス数の反映用パイプラインステート
 	Microsoft::WRL::ComPtr<ID3D12PipelineState>	setInstanceIndexPipelineState_ = nullptr;			// インスタンスインデックスの反映用パイプラインステート
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> footprintPipelineState_ = nullptr;					// フットプリント用パイプラインステート
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> footprintMapPipelineState_ = nullptr;				// フットプリントマップ用パイプラインステート
 	MeshCommandSignature meshCommandSignature_;							// メッシュコマンドシグネチャ
 	MeshRenderConfig meshRenderConfig_;									// メッシュ描画設定
 	MeshRenderConfig meshParticleRenderConfig_;							// メッシュパーティクル描画設定
@@ -174,7 +169,6 @@ private:
 	PostEffect currentPostEffect_ = PostEffect::kCountOfPostEffect;		// 現在のポストエフェクト
 	bool isSceneViewVisible_ = true;									// シーンビューの表示フラグ
 	bool isGameViewVisible_ = true;										// ゲームビューの表示フラグ
-	bool isGameFinished_ = false;										// ゲーム終了フラグ
 
 	/// @brief パーティクルの発生
 	void EmitParticle();
@@ -211,9 +205,6 @@ private:
 
 	/// @brief フットプリント
 	void Footprint();
-
-	/// @brief 結果マップの読み込み
-	void LoadResultMap();
 
 	/// @brief シーンビューの描画
 	void RenderSceneView();

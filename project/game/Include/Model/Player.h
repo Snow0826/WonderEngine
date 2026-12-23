@@ -1,12 +1,14 @@
 #pragma once
 #include <Vector2.h>
 #include <Entity.h>
+#include <IndexAllocator.h>
 
 class Registry;
 class ModelManager;
 class MeshManager;
 class FootprintManager;
 struct GPUDataPools;
+struct MaterialForGPU;
 
 /// @brief プレイヤー
 class Player {
@@ -24,7 +26,7 @@ public:
 
 	/// @brief 初期化
 	/// @param materialEntity マテリアルエンティティ
-	void Initialize(Entity materialEntity);
+	void Initialize(Index<MaterialForGPU> materialIndex);
 
 	/// @brief 更新
 	/// @param deltaTime デルタタイム

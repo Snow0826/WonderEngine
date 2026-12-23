@@ -147,13 +147,13 @@ ModelData ModelManager::LoadModelData(const std::string &fileName) {
 		aiMaterial *importMaterial = scene->mMaterials[materialIndex];
 		MaterialData material;
 		if (std::string(importMaterial->GetName().C_Str()) == "DefaultMaterial") {
-			material.textureFilePath = "white8x8.png";
+			material.textureName = "white8x8.png";
 		}
 
 		if (importMaterial->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
 			aiString textureFilePath;
 			if (importMaterial->GetTexture(aiTextureType_DIFFUSE, 0, &textureFilePath) == AI_SUCCESS) {
-				material.textureFilePath = textureFilePath.C_Str();
+				material.textureName = textureFilePath.C_Str();
 			}
 		}
 		modelData.materials.emplace_back(material);

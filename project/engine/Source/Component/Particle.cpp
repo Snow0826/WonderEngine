@@ -58,7 +58,7 @@ void ParticleManager::CreateParticleGroup(const std::string &name, MeshType mesh
 		default:
 			break;
 	}
-	particleGroup.textureHandle = textureManager_->LoadTexture(textureFileName);
+	particleGroup.textureHandle = textureManager_->GetTextureReadHandle(textureFileName);
 	particleGroup.resourceHandle = static_cast<uint32_t>(particleResources_.size());
 	particleGroup.srvHandle = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
 	particleGroup.uavHandle = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();

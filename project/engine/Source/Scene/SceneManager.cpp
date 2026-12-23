@@ -50,10 +50,10 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	textureManager_->LoadTexture("kloofendal_48d_partly_cloudy_puresky_2k.dds");
 	textureManager_->LoadTexture("grass_ground_diff_1k.jpg");
 	textureManager_->LoadTexture("Bark001_1K-JPG_Color.jpg");
-	textureManager_->LoadTexture("footprintMap.png");
 	textureManager_->LoadTexture("white8x8.png");
 	textureManager_->LoadTexture("noise0.png");
 	textureManager_->LoadTexture("noise1.png");
+	textureManager_->CreateTexture("FootprintMap", 16384.0f, 16384.0f, {});
 	timer.End();
 	Logger::Log(*logStream_, "Loaded textures: " + std::to_string(timer.GetMs()) + " ms\n");
 
@@ -90,9 +90,9 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 
 	// GPUデータプール群の生成
 	timer.Begin();
-	constexpr uint32_t kMaxTransform = 5000000;	// 最大変換データ数
+	constexpr uint32_t kMaxTransform = 140000;	// 最大変換データ数
 	constexpr uint32_t kMaxMaterial = 10;		// 最大マテリアル数
-	constexpr uint32_t kMaxVertices = 100000;	// 最大頂点数
+	constexpr uint32_t kMaxVertices = 400000;	// 最大頂点数
 	gpuDataPools_ = std::make_unique<GPUDataPools>();
 	gpuDataPools_->transformDataPool = std::make_unique<GPUDataIndexPool<TransformData>>(device, kMaxTransform, "Transform", *logStream);
 	gpuDataPools_->materialPool = std::make_unique<GPUDataIndexPool<MaterialForGPU>>(device, kMaxMaterial, "Material", *logStream);
@@ -122,10 +122,6 @@ void SceneManager::Update(float deltaTime) {
 		currentScene_->Initialize(this);
 		currentScene_->Update(deltaTime);
 	}
-}
-
-void SceneManager::EndFrame() {
-	currentScene_->EndFrame();
 }
 
 void SceneManager::SetNextScene(std::unique_ptr<BaseScene> nextScene) {

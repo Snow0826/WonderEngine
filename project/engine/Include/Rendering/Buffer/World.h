@@ -167,14 +167,6 @@ struct SdBoxData final {
 	float scale;	// スケール
 };
 
-/// @brief int型4要素ベクトル
-struct Int4 final {
-	int32_t x = 0;
-	int32_t y = 0;
-	int32_t z = 0;
-	int32_t w = 0;
-};
-
 /// @brief フットプリント(GPU)
 struct FootprintForGPU final {
 	Vector3 worldPos;		// ワールド座標
@@ -255,9 +247,6 @@ public:
 	/// @param registry レジストリ
 	void SetRegistry(Registry *registry) { registry_ = registry; }
 
-	/// @brief フットプリントマップバッファをコピー
-	void CopyFootprintMapBuffer();
-
 	/// @brief ラインデータをコピー
 	/// @param data コピーするデータ
 	/// @param size データの大きさ
@@ -324,17 +313,9 @@ public:
 	/// @return コマンドカウンターバッファ
 	Resource *GetCommandCounterBuffer() { return commandCounterBuffer_.get(); }
 
-	/// @brief フットプリントマップバッファを取得
-	/// @return フットプリントマップバッファ
-	Resource *GetFootprintMapBuffer() { return footprintMapBuffer_.get(); }
-
 	/// @brief カリング定数データを取得
 	/// @return カリング定数データ
 	CullingConstantsData GetCullingConstantsData() const { return cullingConstantsData_; }
-
-	/// @brief フットプリントマップデータを取得
-	/// @return フットプリントマップデータ
-	Int4 GetColor() const { return colorData_[0]; }
 
 	/// @brief ミップレベル数を取得
 	/// @return ミップレベル数
@@ -443,18 +424,6 @@ public:
 	/// @return フリーリストハンドル
 	uint32_t GetFreeListHandle() const { return freeListHandle_; }
 
-	/// @brief フットプリントマップハンドルを取得
-	/// @return フットプリントマップハンドル
-	uint32_t GetFootprintMapHandle() const { return footprintMapHandle_; }
-
-	/// @brief 結果表示フラグを取得
-	/// @return 結果表示フラグ
-	bool IsResult() const { return isResult_; }
-
-	/// @brief 結果表示フラグを設定
-	/// @param isResult 結果表示フラグ
-	void SetResult(bool isResult) { isResult_ = isResult; }
-
 	/// @brief ポストエフェクトを取得
 	/// @return ポストエフェクト
 	PostEffect GetPostEffect() const { return postEffect_; }
@@ -475,10 +444,10 @@ private:
 	static inline constexpr uint32_t kMaxSdBoxData = 1;					// 最大ボックスSDF数
 	static inline constexpr uint32_t kMaxSdSphereData = 1;				// 最大球状SDF数
 	static inline constexpr uint32_t kMaxObject = 3000;					// 最大オブジェクト数
-	static inline constexpr uint32_t kMaxInstances = 5000000;			// 最大インスタンス数
+	static inline constexpr uint32_t kMaxInstances = 50000000;			// 最大インスタンス数
 	static inline constexpr uint32_t kMaxMeshes = 3000;					// 最大メッシュ数
 	static inline constexpr uint32_t kMaxFootprint = 1;					// 最大フットプリント数
-	static inline constexpr uint32_t kMaxCommandPerQueue = 1024;		// コマンドキューあたりの最大コマンド数
+	static inline constexpr uint32_t kMaxCommandPerQueue = 2048;		// コマンドキューあたりの最大コマンド数
 	Registry *registry_ = nullptr;										// レジストリ
 	MeshManager *meshManager_ = nullptr;								// メッシュマネージャー
 	ModelManager *modelManager_ = nullptr;								// モデルマネージャー
@@ -498,8 +467,6 @@ private:
 	std::unique_ptr<Resource> commandCounterBuffer_ = nullptr;			// コマンドカウンターバッファ
 	std::unique_ptr<Resource> freeListIndexBuffer_ = nullptr;			// フリーリストインデックスバッファ
 	std::unique_ptr<Resource> freeListBuffer_ = nullptr;				// フリーリストバッファ
-	std::unique_ptr<Resource> footprintMapBuffer_ = nullptr;			// フットプリントマップバッファ
-	std::unique_ptr<Resource> footprintMapReadbackBuffer_ = nullptr;	// フットプリントマップ読み戻しバッファ
 	CullingConstantsData cullingConstantsData_;							// カリング定数データ
 	GrayscaleColor grayscaleColor_;										// グレースケールカラー
 	VignetteParam vignetteParam_;										// ビネットパラメータ
@@ -514,7 +481,6 @@ private:
 	RaymarchData raymarchData_;											// レイマーチングデータ
 	SdSceneData sdSceneData_;											// シーンSDFデータ
 	FootprintForGPU *footprintData_ = nullptr;							// フットプリントデータ
-	Int4 *colorData_ = nullptr;											// 色データ
 	Rendering::Line *lineData_ = nullptr;								// ラインデータ
 	PointLight *pointLightData_ = nullptr;								// 点光源データ
 	SpotLight *spotLightData_ = nullptr;								// スポットライトデータ
@@ -545,10 +511,8 @@ private:
 	uint32_t commandCounterHandle_ = 0;									// コマンドカウンターハンドル
 	uint32_t freeListIndexHandle_ = 0;									// フリーリストインデックスハンドル
 	uint32_t freeListHandle_ = 0;										// フリーリストハンドル
-	uint32_t footprintMapHandle_ = 0;									// フットプリントマップハンドル
 	PostEffect postEffect_ = PostEffect::kNone;							// ポストエフェクト
 	bool isCulling_ = false;											// カリングフラグ
-	bool isResult_ = false;												// 結果表示フラグ
 
 	/// @brief 平行光源の転送
 	void TransferDirectionalLight();

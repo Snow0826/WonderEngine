@@ -408,16 +408,3 @@ void BaseScene::Update(float deltaTime) {
 	// デバッグレンダラーのフレーム終了
 	debugRenderer_->EndFrame();
 }
-
-void BaseScene::EndFrame() {
-	// DirtyComponentのクリア
-	registry_->ClearComponent<DirtyTransform>();
-	registry_->ClearComponent<TransformData>();
-	registry_->ClearComponent<MaterialForGPU>();
-	registry_->ClearComponent<LeafInfoForGPU>();
-	registry_->ClearComponent<InstanceDataForGPU>();
-	registry_->ClearComponent<MeshInfoForAABB>();
-	registry_->ClearComponent<DrawMeshData>();
-	registry_->ClearComponent<CullingObjectData>();
-	registry_->ClearComponent<VertexDataForAABB>();
-}

@@ -17,6 +17,7 @@ struct PerView
 struct InstanceData
 {
     uint transformIndex;
+    uint parentTransformIndex;
     uint materialIndex;
     uint leafInfoIndex;
 };
@@ -61,6 +62,17 @@ VertexShaderOutput main(VertexShaderInput input, uint instanceId : SV_InstanceID
     if (transform.enableBillboard)
     {
         worldMatrix = mul(mul(mul(scaleMatrix, rotateMatrix), gPerView.billboard), translateMatrix);
+    }
+    
+    uint parentTransformIndex = gInstanceData[instanceIndex].parentTransformIndex;
+    if (parentTransformIndex != uint(-1))
+    {
+        Transform parentTransform = gTransforms[parentTransformIndex];
+        float4x4 parentScaleMatrix = MakeScaleMatrix(parentTransform.scale);
+        float4x4 parentRotateMatrix = MakeRotateMatrix(parentTransform.rotate);
+        float4x4 parentTranslateMatrix = MakeTranslateMatrix(parentTransform.translate);
+        float4x4 parentWorldMatrix = mul(mul(parentScaleMatrix, parentRotateMatrix), parentTranslateMatrix);
+        worldMatrix = mul(worldMatrix, parentWorldMatrix);
     }
     
     float4 worldPosition = mul(input.position, worldMatrix);

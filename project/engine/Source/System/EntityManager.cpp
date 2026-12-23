@@ -157,7 +157,7 @@ bool EntityManager::AttachDrawMeshData(Entity entity, const std::string &meshNam
 		gpuDataPools_->vertexDataForAABBPool->Free(vertexRange);
 		return false;
 	}
-
+	
 	const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools_->meshInfoForAABBPool->Allocator(system.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
 	if (meshInfoForAABBIndex.value == std::numeric_limits<uint32_t>::max()) {
 		gpuDataPools_->drawMeshDataPool->Free(drawMeshDataIndex);

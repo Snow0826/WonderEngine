@@ -6,8 +6,8 @@
 
 /// @brief プリミティブ
 struct Primitive final {
-	std::string meshName;			// メッシュ名
-	std::string textureFilePath;	// テクスチャファイルパス
+	std::string meshName;		// メッシュ名
+	std::string textureName;	// テクスチャ名
 };
 
 class MeshManager;

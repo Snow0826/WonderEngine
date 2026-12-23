@@ -48,7 +48,7 @@ struct JointWeightData final {
 
 /// @brief マテリアルデータ
 struct MaterialData final {
-	std::string textureFilePath;	// テクスチャファイルパス
+	std::string textureName;	// テクスチャ名
 };
 
 /// @brief モデルデータ

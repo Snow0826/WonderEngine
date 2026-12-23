@@ -12,52 +12,52 @@
 #include <ImGuiManager.h>
 #endif // USE_IMGUI
 
-Primitive PrimitiveGenerator::CreatePlane(const std::string &meshName, const std::string &textureFileName) {
+Primitive PrimitiveGenerator::CreatePlane(const std::string &meshName, const std::string &textureName) {
 	meshManager_->CreatePlane(meshName);
 	meshNames_.emplace_back(meshName);
 	Primitive plane{
-		.meshName = meshName,				// メッシュ名
-		.textureFilePath = textureFileName,	// テクスチャファイルパス
+		.meshName = meshName,		// メッシュ名
+		.textureName = textureName,	// テクスチャ名
 	};
 	return plane;
 }
 
-Primitive PrimitiveGenerator::CreateBox(const std::string &meshName, const std::string &textureFileName) {
+Primitive PrimitiveGenerator::CreateBox(const std::string &meshName, const std::string &textureName) {
 	meshManager_->CreateBox(meshName);
 	meshNames_.emplace_back(meshName);
 	Primitive box{
-		.meshName = meshName,				// メッシュ名
-		.textureFilePath = textureFileName,	// テクスチャファイルパス
+		.meshName = meshName,		// メッシュ名
+		.textureName = textureName,	// テクスチャ名
 	};
 	return box;
 }
 
-Primitive PrimitiveGenerator::CreateRing(const std::string &meshName, uint32_t divide, float outerRadius, float innerRadius, const std::string &textureFileName) {
+Primitive PrimitiveGenerator::CreateRing(const std::string &meshName, uint32_t divide, float outerRadius, float innerRadius, const std::string &textureName) {
 	meshManager_->CreateRing(meshName, divide, outerRadius, innerRadius);
 	meshNames_.emplace_back(meshName);
 	Primitive ring{
-		.meshName = meshName,				// メッシュ名
-		.textureFilePath = textureFileName,	// テクスチャファイルパス
+		.meshName = meshName,		// メッシュ名
+		.textureName = textureName,	// テクスチャ名
 	};
 	return ring;
 }
 
-Primitive PrimitiveGenerator::CreateCylinder(const std::string &meshName, uint32_t divide, float topRadius, float bottomRadius, float height, bool cap, const std::string &textureFileName) {
+Primitive PrimitiveGenerator::CreateCylinder(const std::string &meshName, uint32_t divide, float topRadius, float bottomRadius, float height, bool cap, const std::string &textureName) {
 	meshManager_->CreateCylinder(meshName, divide, topRadius, bottomRadius, height, cap);
 	meshNames_.emplace_back(meshName);
 	Primitive cylinder{
-		.meshName = meshName,				// メッシュ名
-		.textureFilePath = textureFileName,	// テクスチャファイルパス
+		.meshName = meshName,		// メッシュ名
+		.textureName = textureName,	// テクスチャ名
 	};
 	return cylinder;
 }
 
-Primitive PrimitiveGenerator::CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureFileName) {
+Primitive PrimitiveGenerator::CreateBranch(const std::string &meshName, const BranchMesh &branchMesh, uint32_t lengthSegments, uint32_t radialSegments, float uvScale, const std::string &textureName) {
 	meshManager_->CreateBranch(meshName, branchMesh, lengthSegments, radialSegments, uvScale);
 	meshNames_.emplace_back(meshName);
 	Primitive tree{
-		.meshName = meshName,				// メッシュ名
-		.textureFilePath = textureFileName,	// テクスチャファイルパス
+		.meshName = meshName,		// メッシュ名
+		.textureName = textureName,	// テクスチャ名
 	};
 	return tree;
 }

@@ -474,14 +474,6 @@ void Device::Initialize(std::ofstream &logStream, const Window &window) {
 	Logger::Log(logStream, "Create FootprintRootSignature\n");
 	footprintRootSignature_->SetName(L"FootprintRootSignature");
 
-	// フットプリントマップ用ルートシグネチャの作成
-	footprintMapRootSignature_ = RootSignature()
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)	// 0:FootprintMap
-		.AddDescriptorTable(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, D3D12_SHADER_VISIBILITY_ALL, 0)	// 1:FootprintResultl;kj
-		.Create(logStream, device_);
-	Logger::Log(logStream, "Create FootprintMapRootSignature\n");
-	footprintMapRootSignature_->SetName(L"FootprintMapRootSignature");
-
 	// ビューポートの設定
 	viewport_.Width = static_cast<float>(width);	// ビューポートの幅
 	viewport_.Height = static_cast<float>(height);	// ビューポートの高さ

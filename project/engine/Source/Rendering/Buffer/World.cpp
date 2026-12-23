@@ -474,23 +474,6 @@ World::World(Device *device, MeshManager *meshManager, ModelManager *modelManage
 	uavBufferDesc.Buffer.StructureByteStride = sizeof(uint32_t);		// 構造体のサイズ
 	gpuCbvSrvUavDescriptorHeap->CreateUnorderedAccessView(freeListBuffer_->GetResource(), uavBufferDesc, freeListHandle_);
 	Logger::Log(logStream, "FreeList UAVDescriptorIndex: " + std::to_string(freeListHandle_) + "\n");
-
-	// フットプリントマップ用RWStructuredBufferの作成
-	footprintMapBuffer_ = Resource::CreateRWBuffer(device, sizeof(Int4));
-	footprintMapBuffer_->SetName("FootprintMapBuffer");
-	footprintMapBuffer_->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-	footprintMapHandle_ = gpuCbvSrvUavDescriptorHeap->AllocateDescriptor();
-
-	// フットプリントマップ用UAVの作成
-	uavBufferDesc.Buffer.NumElements = 1;						// 要素数
-	uavBufferDesc.Buffer.StructureByteStride = sizeof(Int4);	// 構造体のサイズ
-	gpuCbvSrvUavDescriptorHeap->CreateUnorderedAccessView(footprintMapBuffer_->GetResource(), uavBufferDesc, footprintMapHandle_);
-	Logger::Log(logStream, "FootprintMap UAVDescriptorIndex: " + std::to_string(footprintMapHandle_) + "\n");
-
-	// フットプリントマップ読み戻しバッファの作成
-	footprintMapReadbackBuffer_ = Resource::CreateReadbackBuffer(device, sizeof(Int4));
-	footprintMapReadbackBuffer_->SetName("FootprintMapReadbackBuffer");
-	footprintMapReadbackBuffer_->Map(reinterpret_cast<void **>(&colorData_));
 }
 
 World::~World() = default;
@@ -532,9 +515,6 @@ void World::Edit() {
 			registry_->ClearComponent<UseCulling>();
 		}
 	}
-
-	ImGui::Checkbox("Result", &isResult_);
-	ImGui::DragInt4("Color", &colorData_->x, 1.0f, 0, 100);
 
 	if (ImGui::BeginCombo("PostEffect", postEffectNames[static_cast<size_t>(postEffect_)].c_str())) {
 		for (size_t i = 0; i < postEffectNames.size(); i++) {
@@ -626,12 +606,6 @@ void World::Edit() {
 		ImGui::TreePop();
 	}
 #endif // USE_IMGUI
-}
-
-void World::CopyFootprintMapBuffer() {
-	footprintMapBuffer_->TransitionBarrier(D3D12_RESOURCE_STATE_COPY_SOURCE);
-	footprintMapReadbackBuffer_->CopyFrom(footprintMapBuffer_->GetResource(), 0, 0, sizeof(Int4));
-	footprintMapBuffer_->TransitionBarrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 }
 
 void World::CopyLineData(const Rendering::Line *data, size_t size) {

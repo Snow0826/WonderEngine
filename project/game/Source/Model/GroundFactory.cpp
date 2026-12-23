@@ -18,7 +18,7 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 
 	// 下レイヤーの地面のエンティティを生成
 	uint32_t textureHandle = textureManager.GetTextureReadHandle("grass_ground_diff_1k.jpg");
-	const UVTransform uvTransform{ .scale = { 8.0f, 8.0f } };
+	const UVTransform uvTransform{ .scale = { 16.0f, 16.0f } };
 	MaterialForGPU material{ .textureHandle = textureHandle, .enableLighting = false, .uvTransformMatrix = MakeAffineMatrix(uvTransform.scale, uvTransform.rotate, uvTransform.translate) };
 	const QuaternionTransform transform{ .scale = { 512.0f, 512.0f, 1.0f }, .rotate = Quaternion::MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, std::numbers::pi_v<float> / 2.0f) };
 	Primitive primitive = primitiveGenerator.CreatePlane("Ground", "grass_ground_diff_1k.jpg");
@@ -38,18 +38,11 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	};
 	Index<CullingObjectData> cullingObjectDataIndex = gpuDataPools.cullingObjectDataPool->Allocator(cullingObjectData);
 	Entity entity = registry.GenerateEntity();
-	registry.AddComponent(entity, EntityName{ .value = "Ground" });
-	registry.AddComponent(entity, transformIndex);
-	registry.AddComponent(entity, materialIndex);
-	registry.AddComponent(entity, instanceDataIndex);
-	registry.AddComponent(entity, drawMeshDataIndex);
-	registry.AddComponent(entity, meshInfoForAABBIndex);
-	registry.AddComponent(entity, cullingObjectDataIndex);
 
 	// 上レイヤーの地面のエンティティを生成
-	textureHandle = textureManager.GetTextureReadHandle("footprintMap.png");
+	textureHandle = textureManager.GetTextureReadHandle("FootprintMap");
 	material = MaterialForGPU{ .textureHandle = textureHandle, .enableLighting = false };
-	primitive = primitiveGenerator.CreatePlane("FootprintMap", "footprintMap.png");
+	primitive = primitiveGenerator.CreatePlane("FootprintMap", "FootprintMap");
 	vertices = system.MakeVertexDataForAABB(primitive.meshName);
 	vertexRange = gpuDataPools.vertexDataForAABBPool->Allocator(vertices);
 	materialIndex = gpuDataPools.materialPool->Allocator(material);
@@ -65,12 +58,6 @@ void GroundFactory::Create(Registry &registry, PrimitiveGenerator &primitiveGene
 	};
 	cullingObjectDataIndex = gpuDataPools.cullingObjectDataPool->Allocator(cullingObjectData);
 	entity = registry.GenerateEntity();
-	registry.AddComponent(entity, EntityName{ .value = "FootprintMap" });
 	registry.AddComponent(entity, primitive);
-	registry.AddComponent(entity, materialIndex);
-	registry.AddComponent(entity, instanceDataIndex);
-	registry.AddComponent(entity, drawMeshDataIndex);
-	registry.AddComponent(entity, meshInfoForAABBIndex);
-	registry.AddComponent(entity, cullingObjectDataIndex);
 	registry.AddComponent(entity, FootprintMap{ .terrainOriginXZ = { -512.0f, -512.0f }, .terrainSizeXZ = { 1024.0f, 1024.0f } });
 }

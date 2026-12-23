@@ -58,7 +58,7 @@ void TestScene::OnInitialize() {
 	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(editLeafInfo)));
 
 	// 森の作成
-	const uint32_t kLeafPerBranch = 3;
+	const uint32_t kLeafPerBranch = 10;
 	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Pine);
 	LeafInfoForCPU leafInfo = MakeLeafInfo(TreeSpecies::Pine);
 	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
@@ -72,6 +72,7 @@ void TestScene::OnInitialize() {
 	const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh", "white8x8.png");
 	Entity branchPrimitiveEntity = entityManager->CreatePrimitiveEntity(branchPrimitive);
 	Entity leafPrimitiveEntity = entityManager->CreatePrimitiveEntity(leafPrimitive);
+	Entity treeTransformEntity = entityManager->CreateQuaternionTransformEntity({});
 	Entity leafOffsetEntity = std::numeric_limits<Entity>::max();
 	uint32_t leafCount = 0;
 	uint32_t branchCount = treeGenerator->GetBranchCount();
@@ -79,7 +80,7 @@ void TestScene::OnInitialize() {
 		if (!treeGenerator->IsTrunk(i)) {
 			for (uint32_t j = 0; j < kLeafPerBranch; j++) {
 				Entity transformEntity = entityManager->CreateQuaternionTransformEntity(treeGenerator->GetLeafTransform(i));
-				InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
+				InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .parentTransformEntity = treeTransformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
 				Entity instanceDataEntity = entityManager->CreateInstanceDataEntity(instanceData);
 				if (leafOffsetEntity == std::numeric_limits<Entity>::max()) {
 					leafOffsetEntity = instanceDataEntity;
@@ -89,7 +90,6 @@ void TestScene::OnInitialize() {
 		}
 	}
 
-	Entity treeTransformEntity = entityManager->CreateQuaternionTransformEntity({});
 	InstanceDataForCPU treeInstanceData{ .transformEntity = treeTransformEntity, .materialEntity = branchMaterialEntity };
 	Entity treeInstanceDataEntity = entityManager->CreateInstanceDataEntity(treeInstanceData);
 	CullingObjectDataConfig config{

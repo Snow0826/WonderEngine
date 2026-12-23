@@ -9,7 +9,7 @@
 
 void PhysicalSystem::Update(float deltaTime) {
 	TransformSystem transformSystem{ registry_ };
-	registry_->ForEach<RigidBody>([&](Entity entity, RigidBody *rigidBody) {
+	registry_->ForEach<RigidBody, TransformData>([&](Entity entity, RigidBody *rigidBody, TransformData *transformData) {
 		// 力から加速度を計算
 		Vector3 acceleration = rigidBody->force / rigidBody->mass;
 		// 速度の更新
@@ -18,13 +18,11 @@ void PhysicalSystem::Update(float deltaTime) {
 		if (auto eulerTransform = registry_->GetComponent<EulerTransform>(entity)) {
 			eulerTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
-			TransformData transformData = TransformSystem::EulerTransformToTransformData(*eulerTransform, registry_->HasComponent<EnableBillboard>(entity));
-			registry_->AddComponent(entity, transformData);
+			*transformData = TransformSystem::EulerTransformToTransformData(*eulerTransform, registry_->HasComponent<EnableBillboard>(entity));
 		} else if (auto quaternionTransform = registry_->GetComponent<QuaternionTransform>(entity)) {
 			quaternionTransform->translate += rigidBody->velocity * deltaTime;
 			transformSystem.MarkDirty(entity);
-			TransformData transformData = TransformSystem::QuaternionTransformToTransformData(*quaternionTransform, registry_->HasComponent<EnableBillboard>(entity));
-			registry_->AddComponent(entity, transformData);
+			*transformData = TransformSystem::QuaternionTransformToTransformData(*quaternionTransform, registry_->HasComponent<EnableBillboard>(entity));
 		}
 
 		Vector3 r = Vector3{ 0.0f, rigidBody->radius, 0.0f };	// 力の作用点ベクトル

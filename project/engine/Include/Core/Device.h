@@ -176,10 +176,6 @@ public:
 	/// @brief フットプリント用ルートシグネチャを取得
 	/// @return フットプリント用ルートシグネチャ
 	ID3D12RootSignature *GetFootprintRootSignature() const { return footprintRootSignature_.Get(); }
-	
-	/// @brief フットプリントマップ用ルートシグネチャを取得
-	/// @return フットプリントマップ用ルートシグネチャ
-	ID3D12RootSignature *GetFootprintMapRootSignature() const { return footprintMapRootSignature_.Get(); }
 
 private:
 	using PostEffectRootSignature = std::array<Microsoft::WRL::ComPtr<ID3D12RootSignature>, static_cast<uint32_t>(PostEffect::kCountOfPostEffect)>;
@@ -228,7 +224,6 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> setInstanceCountRootSignature_ = nullptr;			// インスタンス数の反映用ルートシグネチャ
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> setInstanceIndexRootSignature_ = nullptr;			// インスタンスインデックスの反映用ルートシグネチャ
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> footprintRootSignature_ = nullptr;					// フットプリント用ルートシグネチャ
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> footprintMapRootSignature_ = nullptr;				// フットプリントマップ用ルートシグネチャ
 	D3D12_VIEWPORT viewport_{};	// ビューポート
 	D3D12_RECT scissorRect_{};	// シザー矩形
 

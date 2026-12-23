@@ -4,16 +4,18 @@
 
 /// @brief インスタンスデータ(CPU)
 struct InstanceDataForCPU final {
-	Entity transformEntity = std::numeric_limits<Entity>::max();	// 変換データエンティティ
-	Entity materialEntity = std::numeric_limits<Entity>::max();		// マテリアルエンティティ
-	Entity leafInfoEntity = std::numeric_limits<Entity>::max();		// 葉情報エンティティ
+	Entity transformEntity = std::numeric_limits<Entity>::max();		// 変換データエンティティ
+	Entity parentTransformEntity = std::numeric_limits<Entity>::max();	// 親変換データエンティティ
+	Entity materialEntity = std::numeric_limits<Entity>::max();			// マテリアルエンティティ
+	Entity leafInfoEntity = std::numeric_limits<Entity>::max();			// 葉情報エンティティ
 };
 
 /// @brief インスタンスデータ(GPU)
 struct InstanceDataForGPU final {
-	uint32_t transformIndex = std::numeric_limits<uint32_t>::max();	// 変換データインデックス
-	uint32_t materialIndex = std::numeric_limits<uint32_t>::max();	// マテリアルインデックス
-	uint32_t leafInfoIndex = std::numeric_limits<uint32_t>::max();	// 葉情報インデックス
+	uint32_t transformIndex = std::numeric_limits<uint32_t>::max();			// 変換データインデックス
+	uint32_t parentTransformIndex = std::numeric_limits<uint32_t>::max();	// 親変換データインデックス
+	uint32_t materialIndex = std::numeric_limits<uint32_t>::max();			// マテリアルインデックス
+	uint32_t leafInfoIndex = std::numeric_limits<uint32_t>::max();			// 葉情報インデックス
 };
 
 class Registry;

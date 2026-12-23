@@ -147,8 +147,6 @@ void Application::Run() {
 		gpuTimer_->End();	// GPUタイマーの終了
 		gpuTimer_->Resolve();	// GPUタイマーの結果をReadbackBufferにコピー
 
-		sceneManager_->EndFrame();	// フレームの終了処理
-
 		cpuTimer_->End();	// CPUタイマーの終了
 
 		if (!isInitialized) {

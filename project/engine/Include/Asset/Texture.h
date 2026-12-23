@@ -1,4 +1,5 @@
 #pragma once
+#include "Vector4.h"
 #include <d3d12.h>
 #include "DirectXTex.h"
 #include <string>
@@ -31,7 +32,15 @@ public:
 	/// @brief テクスチャの読み込み
 	/// @param fileName テクスチャ名
 	/// @return テクスチャハンドル
-	uint32_t LoadTexture(const std::string &fileName);
+	void LoadTexture(const std::string &fileName);
+
+	/// @brief テクスチャの作成
+	/// @param name テクスチャ名
+	/// @param width 幅
+	/// @param height 高さ
+	/// @param color 色
+	/// @return テクスチャハンドル
+	void CreateTexture(const std::string &name, float width, float height, const Vector4 &color);
 
 	/// @brief テクスチャ読み取りハンドルの取得
 	/// @param fileName テクスチャ名

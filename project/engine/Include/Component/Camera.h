@@ -9,7 +9,7 @@ struct Camera final {
 	float fovY = std::numbers::pi_v<float> / 4.0f;	// 垂直方向の視野角（ラジアン）
 	float aspectRatio = 16.0f / 9.0f;				// アスペクト比（横幅/縦幅）
 	float nearZ = 0.1f;								// ニアクリップ面の距離
-	float farZ = 1024.0f;							// ファークリップ面の距離
+	float farZ = 256.0f;							// ファークリップ面の距離
 };
 
 /// @brief レンダリングカメラ

@@ -7,7 +7,7 @@ void MakeTreeConfig(TreeConfig &config) {
 TreeConfig MakeTreeConfig(TreeSpecies species) {
 	TreeConfig config;
 	config.species = species;
-	config.leafCount = 1000;
+	config.leafCount = 10000;
 	config.randomSeed = 0;
 	config.maxIterations = 180;
 	config.maxBranches = 30000;
@@ -22,7 +22,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.36f;
 			config.crown.outwardBias = 0.70f;
 			config.influenceRadius = 2.55f;
-			config.killRadius = 1.54f;
+			config.killRadius = 0.77f;
 			config.branchLength = 0.65f;
 			config.minRadius = 0.054f;
 			config.gamma = 3.0f;
@@ -36,7 +36,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.22f;
 			config.crown.outwardBias = 0.75f;
 			config.influenceRadius = 3.06f;
-			config.killRadius = 1.84f;
+			config.killRadius = 0.92f;
 			config.branchLength = 0.61f;
 			config.minRadius = 0.054f;
 			config.gamma = 2.6f;
@@ -50,7 +50,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.30f;
 			config.crown.outwardBias = 0.68f;
 			config.influenceRadius = 2.38f;
-			config.killRadius = 1.42f;
+			config.killRadius = 0.71f;
 			config.branchLength = 0.68f;
 			config.minRadius = 0.054f;
 			config.gamma = 2.8f;
@@ -64,7 +64,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.40f;
 			config.crown.outwardBias = 0.55f;
 			config.influenceRadius = 2.38f;
-			config.killRadius = 1.42f;
+			config.killRadius = 0.71f;
 			config.branchLength = 0.74f;
 			config.minRadius = 0.054f;
 			config.gamma = 3.2f;
@@ -78,7 +78,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.58f;
 			config.crown.outwardBias = 0.42f;
 			config.influenceRadius = 1.87f;
-			config.killRadius = 1.12f;
+			config.killRadius = 0.56f;
 			config.branchLength = 0.58f;
 			config.minRadius = 0.054f;
 			config.gamma = 5.0f;
@@ -92,7 +92,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.upwardBias = 0.40f;
 			config.crown.outwardBias = 0.58f;
 			config.influenceRadius = 2.38f;
-			config.killRadius = 1.42f;
+			config.killRadius = 0.71f;
 			config.branchLength = 0.74f;
 			config.minRadius = 0.054f;
 			config.gamma = 4.0f;
@@ -107,7 +107,7 @@ TreeConfig MakeTreeConfig(TreeSpecies species) {
 			config.crown.outwardBias = 0.58f;
 			config.crown.downwardBias = 0.34f;
 			config.influenceRadius = 2.72f;
-			config.killRadius = 1.64f;
+			config.killRadius = 0.82f;
 			config.branchLength = 0.74f;
 			config.minRadius = 0.054f;
 			config.gamma = 3.0f;

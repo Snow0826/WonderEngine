@@ -151,15 +151,11 @@ public:
 	/// @return 枝の数
 	uint32_t GetBranchCount() const { return static_cast<uint32_t>(branches_.size()); }
 
-	/// @brief 幹かどうかの取得
+	/// @brief 葉の数の取得
 	/// @param branchIndex 枝のインデックス
-	/// @return 幹かどうか
-	bool IsTrunk(uint32_t branchIndex) const {
-		if (branchIndex >= branches_.size()) {
-			return false;
-		}
-		return branches_[branchIndex]->isTrunk;
-	}
+	/// @param species 樹種
+	/// @return 葉の数
+	uint32_t GetLeafCount(uint32_t branchIndex, TreeSpecies species) const;
 
 private:
 	PrimitiveGenerator *primitiveGenerator_ = nullptr;	// プリミティブジェネレーター
@@ -177,6 +173,19 @@ private:
 	/// @param leafCount 葉の数
 	/// @param randomSeed 乱数のシード
 	void GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, uint32_t randomSeed);
+
+	/// @brief 候補点が樹冠内かどうかを確認する
+	/// @param point 候補点
+	/// @param shape 樹冠形状
+	/// @return 樹冠内かどうか
+	bool IsInsideCrown(const Vector3 &point, CrownShape shape) const;
+
+	/// @brief 候補点が樹冠表面近くかどうかを確認する
+	/// @param point 候補点
+	/// @param shape 樹冠形状
+	/// @param surfaceThickness 表面の厚さ
+	/// @return 樹冠表面近くかどうか
+	bool IsNearCrownSurface(const Vector3 &point, CrownShape shape, float surfaceThickness) const;
 
 	/// @brief 根の枝の生成
 	void GenerateRootBranch();

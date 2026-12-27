@@ -23,9 +23,9 @@
 #include "EntityManager.h"
 #include "PoissonDiskSampler.h"
 #include "DebugCamera.h"
+#include "Camera.h"
 #include "DirectionalLight.h"
 #include "Logger.h"
-#include "CPUTimer.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -69,10 +69,7 @@ void GameScene::OnInitialize() {
 	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(editLeafInfo)));
 
 	// 森の作成
-	uint32_t treeCount = 0;
 	const uint32_t kTreeSpeciesCount = 7;
-	const uint32_t kLeafPerBranch = 5;
-	std::array<uint32_t, kTreeSpeciesCount> branchCounts;
 	std::array<Index<DrawMeshData>, kTreeSpeciesCount> branchPrimitiveIndices;
 	std::array<Index<LeafInfoForGPU>, kTreeSpeciesCount> leafInfoIndices;
 	std::array<std::vector<Index<TransformData>>, kTreeSpeciesCount> leafTransformIndices;
@@ -84,17 +81,14 @@ void GameScene::OnInitialize() {
 		const Range vertexRange = gpuDataPools->vertexDataForAABBPool->Allocator(vertices);
 		const Index<DrawMeshData> drawMeshDataIndex = gpuDataPools->drawMeshDataPool->Allocator(drawMeshDataSystem.MakeDrawMeshData(branchPrimitive.meshName));
 		const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools->meshInfoForAABBPool->Allocator(drawMeshDataSystem.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
-		branchCounts[i] = treeGenerator->GetBranchCount();
 		branchPrimitiveIndices[i] = drawMeshDataIndex;
 		LeafInfoForCPU leafInfo = MakeLeafInfo(static_cast<TreeSpecies>(i));
 		leafInfoIndices[i] = gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(leafInfo));
-		for (uint32_t j = 0; j < branchCounts[i]; j++) {
-			if (!treeGenerator->IsTrunk(j)) {
-				for (uint32_t k = 0; k < kLeafPerBranch; k++) {
-					TransformData transformData = TransformSystem::QuaternionTransformToTransformData(treeGenerator->GetLeafTransform(j), false);
-					Index<TransformData> transformIndex = gpuDataPools->transformDataPool->Allocator(transformData);
-					leafTransformIndices[i].emplace_back(transformIndex);
-				}
+		for (uint32_t j = 0; j < treeGenerator->GetBranchCount(); j++) {
+			for (uint32_t k = 0; k < treeGenerator->GetLeafCount(j, static_cast<TreeSpecies>(i)); k++) {
+				TransformData transformData = TransformSystem::QuaternionTransformToTransformData(treeGenerator->GetLeafTransform(j), false);
+				Index<TransformData> transformIndex = gpuDataPools->transformDataPool->Allocator(transformData);
+				leafTransformIndices[i].emplace_back(transformIndex);
 			}
 		}
 		Logger::Log(*logStream, "LeafCount: " + std::to_string(leafTransformIndices[i].size()) + "\n");
@@ -106,6 +100,7 @@ void GameScene::OnInitialize() {
 	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
 	material.textureHandle = textureHandle;
 	Index<MaterialForGPU> whiteMaterialIndex = gpuDataPools->materialPool->Allocator(MaterialSystem::MaterialForCPUToMaterialForGPU(material));
+	uint32_t treeCount = 0;
 	for (uint32_t i = 0; i < samples.size(); i++) {
 		const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh" + std::to_string(treeCount++), "white8x8.png");
 		const auto vertices = drawMeshDataSystem.MakeVertexDataForAABB(leafPrimitive.meshName);
@@ -149,17 +144,25 @@ void GameScene::OnInitialize() {
 	}
 	Logger::Log(*logStream, "TreeCount: " + std::to_string(treeCount) + "\n");
 
+	// カメラと平行光源のエンティティの取得
+	Entity cameraEntity = GetCameraEntity(CameraType::kMainCamera);
+	Entity directionalLightEntity = GetDirectionalLightEntity();
+
 	// プレイヤーの初期化
 	player_ = std::make_unique<Player>(registry, modelManager, meshManager, footprintManager, gpuDataPools);
 	player_->Initialize(whiteMaterialIndex);
-	player_->SetCameraEntity(GetCameraEntity(CameraType::kMainCamera));
+	player_->SetCameraEntity(cameraEntity);
 
 	// カメラコントローラーの初期化
 	cameraController_ = std::make_unique<CameraController>(registry, input);
-	cameraController_->Initialize(GetCameraEntity(CameraType::kMainCamera), player_->GetEntity());
+	cameraController_->Initialize(cameraEntity, player_->GetEntity());
+
+	// カメラの設定
+	auto camera = registry->GetComponent<Camera>(cameraEntity);
+	camera->farZ = 256.0f;
 
 	// 平行光源の設定
-	auto directionalLight = registry->GetComponent<DirectionalLight>(GetDirectionalLightEntity());
+	auto directionalLight = registry->GetComponent<DirectionalLight>(directionalLightEntity);
 	directionalLight->direction = { 0.5f, -1.0f, 0.2f };
 }
 

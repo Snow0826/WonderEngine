@@ -91,9 +91,6 @@ public:
 	/// @param deltaTime デルタタイム
 	void Update(float deltaTime);
 
-	/// @brief フレームの終了処理
-	void EndFrame();
-
 	/// @brief シーンの初期化処理(派生クラスで実装)
 	virtual void OnInitialize() = 0;
 

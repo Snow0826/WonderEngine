@@ -19,4 +19,5 @@ public:
 
 private:
 	std::unique_ptr<DebugCamera> debugCamera_;	// デバッグカメラ
+	const float kMinIntervalRadius = 32.0f;	// サンプル間の最小間隔半径
 };

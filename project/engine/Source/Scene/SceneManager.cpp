@@ -1,6 +1,7 @@
 #include "SceneManager.h"
 #include "GameScene.h"
 #include "TestScene.h"
+#include "SampleScene.h"
 #include "Renderer.h"
 #include "World.h"
 #include "GPUDataIndexPool.h"
@@ -90,7 +91,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 
 	// GPUデータプール群の生成
 	timer.Begin();
-	constexpr uint32_t kMaxTransform = 140000;	// 最大変換データ数
+	constexpr uint32_t kMaxTransform = 200000;	// 最大変換データ数
 	constexpr uint32_t kMaxMaterial = 10;		// 最大マテリアル数
 	constexpr uint32_t kMaxVertices = 400000;	// 最大頂点数
 	gpuDataPools_ = std::make_unique<GPUDataPools>();
@@ -107,7 +108,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	Logger::Log(*logStream_, "Created GPUDataPools: " + std::to_string(timer.GetMs()) + " ms\n");
 
 	// 現在のシーンの初期化
-	currentScene_ = std::make_unique<GameScene>();
+	currentScene_ = std::make_unique<SampleScene>();
 	currentScene_->Initialize(this);
 }
 

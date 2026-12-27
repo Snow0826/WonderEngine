@@ -91,6 +91,34 @@ QuaternionTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	return leafTransform;
 }
 
+uint32_t TreeGenerator::GetLeafCount(uint32_t branchIndex, TreeSpecies species) const {
+	Branch *branch = branches_[branchIndex].get();
+	if (branch->isTrunk) {
+		return 0;
+	}
+
+	bool isTip = branch->children.empty();
+	switch (species) {
+		case TreeSpecies::Zelkova:
+			return isTip ? 7 : 5;
+		case TreeSpecies::Kunugi:
+			return isTip ? 6 : 4;
+		case TreeSpecies::Konara:
+			return isTip ? 5 : 3;
+		case TreeSpecies::Beech:
+			return isTip ? 7 : 5;
+		case TreeSpecies::Cedar:
+			return isTip ? 10 : 8;
+		case TreeSpecies::Pine:
+			return isTip ? 10 : 8;
+		case TreeSpecies::Willow:
+			return isTip ? 22 : 19;
+		default:
+			break;
+	}
+	return 0;
+}
+
 void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, uint32_t randomSeed) {
 	if (randomSeed == 0) {
 		randomEngine_.seed(std::random_device{}());
@@ -100,55 +128,83 @@ void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, u
 
 	leaves_.clear();
 	leaves_.reserve(leafCount);
+
+	constexpr float surfaceThickness = 0.1f;
+	constexpr uint32_t maxAttempts = 10000;
 	for (uint32_t i = 0; i < leafCount; i++) {
-		Leaf leaf;
-		while (true) {
-			Vector3 distance = Random::Generate(randomEngine_, -crown.radius, crown.radius);
-			float x = distance.x / crown.radius.x;
-			float y = distance.y / crown.radius.y;
-			float z = distance.z / crown.radius.z;
-			float radial = std::sqrt(x * x + z * z);
-			float envelope = 1.0f;
-			bool signedEnvelope = false;
-			switch (crown.shape) {
-				case CrownShape::Sphere:
-				case CrownShape::Ellipsoid:
-					envelope = x * x + y * y + z * z;
-					break;
-				case CrownShape::Dome:
-					envelope = radial * radial + std::pow((y - 0.15f) / 0.85f, 2.0f);
-					if (y < -0.30f) {
-						envelope += 4.0f;
-					}
-					break;
-				case CrownShape::Cone:
-					envelope = radial - (0.98f - (y + 0.5f) * 0.92f);
-					signedEnvelope = true;
-					break;
-				case CrownShape::RoundedCone:
-					envelope = radial - (0.35f + 0.65f * (0.5f - y));
-					signedEnvelope = true;
-					break;
-				case CrownShape::Cylinder:
-					envelope = std::max(radial - 0.95f, std::abs(y) - 0.5f);
-					signedEnvelope = true;
-					break;
-				case CrownShape::Vase:
-					envelope = radial - (0.30f + 0.65f * (y + 0.5f));
-					signedEnvelope = true;
-					break;
+		bool useSurface = Random::Generate(randomEngine_, 0.0f, 1.0f) < crown.surfaceBias;
+		for (uint32_t attempt = 0; attempt < maxAttempts; ++attempt) {
+			// 正規化座標で候補点を生成
+			Vector3 point = Random::Generate(randomEngine_, Vector3{ -1.0f, -1.0f, -1.0f }, Vector3{ 1.0f, 1.0f, 1.0f });
+			if (!IsInsideCrown(point, crown.shape)) {
+				continue;
 			}
-			if ((signedEnvelope ? envelope <= 0.0f : envelope <= 1.0f) && Random::Generate(randomEngine_, 0.0f, 1.0f) <= 1.0f - crown.topBias * (1.0f - (y + 0.5f))) {
-				if (Random::Generate(randomEngine_, 0.0f, 1.0f) < crown.surfaceBias) {
-					Vector3 normal{ distance.x / (crown.radius.x * crown.radius.x), distance.y / (crown.radius.y * crown.radius.y), distance.z / (crown.radius.z * crown.radius.z) };
-					distance += normal.normalized() * (Random::Generate(randomEngine_, 0.0f, 0.1f) * std::min(crown.radius.x, crown.radius.z));
-				}
-				leaf.position = crown.center + distance;
-				break;
+
+			// 表面層に配置する点の判定
+			if (useSurface && !IsNearCrownSurface(point, crown.shape, surfaceThickness)) {
+				continue;
 			}
-		};
-		leaves_.emplace_back(leaf);
+
+			// 高さによる採用確率
+			float t = (point.y + 1.0f) * 0.5f;
+			float weight = 1.0f - crown.topBias * (1.0f - t);
+			if (Random::Generate(randomEngine_, 0.0f, 1.0f) > weight) {
+				continue;
+			}
+
+			Leaf leaf;
+			leaf.position = crown.center + Vector3{ point.x * crown.radius.x, point.y * crown.radius.y, point.z * crown.radius.z };
+			leaves_.emplace_back(leaf);
+			break;
+		}
 	}
+}
+
+bool TreeGenerator::IsInsideCrown(const Vector3 &point, CrownShape shape) const {
+	float x = point.x;
+	float y = point.y;
+	float z = point.z;
+	if (y < -1.0f || y > 1.0f) {
+		return false;
+	}
+
+	float t = (y + 1.0f) * 0.5f;
+	float radial = std::sqrt(x * x + z * z);
+	float envelope = 1.0f;
+	switch (shape) {
+		case CrownShape::Sphere:
+		case CrownShape::Ellipsoid:
+			envelope = x * x + y * y + z * z - 1.0f;
+			break;
+		case CrownShape::Dome:
+			envelope = std::max(x * x + y * y + z * z - 1.0f, -y);
+			break;
+		case CrownShape::Cone:
+			envelope = radial - (1.0f - t);
+			break;
+		case CrownShape::RoundedCone:
+			envelope = radial - std::pow(1.0f - t, 0.65f);
+			break;
+		case CrownShape::Cylinder:
+			envelope = std::max(radial - 1.0f, std::abs(y) - 1.0f);
+			break;
+		case CrownShape::Vase:
+			envelope = radial - (0.12f + 0.88f * std::pow(t, 0.8f));
+			break;
+	}
+	return envelope <= 0.0f;
+}
+
+bool TreeGenerator::IsNearCrownSurface(const Vector3 &point, CrownShape shape, float surfaceThickness) const {
+	// 樹冠の内部に相似形を作る
+	float innerScale = 1.0f - surfaceThickness;
+	Vector3 innerCenter = { 0.0f, 0.0f, 0.0f };
+	// Domeは上半分の楕円体なので内部に中心を置く
+	if (shape == CrownShape::Dome) {
+		innerCenter.y = 0.25f;
+	}
+	Vector3 innerPoint = innerCenter + (point - innerCenter) / innerScale;
+	return IsInsideCrown(point, shape) && !IsInsideCrown(innerPoint, shape);
 }
 
 void TreeGenerator::GenerateRootBranch() {
@@ -487,18 +543,15 @@ void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 				Entity leafPrimitiveEntity = entityManager_->CreatePrimitiveEntity(leafPrimitive);
 				Entity leafOffsetEntity = std::numeric_limits<Entity>::max();
 				uint32_t leafCount = 0;
-				uint32_t branchCount = treeGenerator_->GetBranchCount();
-				for (uint32_t i = 0; i < branchCount; i++) {
-					if (!treeGenerator_->IsTrunk(i)) {
-						for (uint32_t j = 0; j < kLeafPerBranch; j++) {
-							Entity transformEntity = entityManager_->CreateQuaternionTransformEntity(treeGenerator_->GetLeafTransform(i));
-							InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
-							Entity instanceDataEntity = entityManager_->CreateInstanceDataEntity(instanceData);
-							if (leafOffsetEntity == std::numeric_limits<Entity>::max()) {
-								leafOffsetEntity = instanceDataEntity;
-							}
-							leafCount++;
+				for (uint32_t i = 0; i < treeGenerator_->GetBranchCount(); i++) {
+					for (uint32_t j = 0; j < treeGenerator_->GetLeafCount(i, treeConfig->species); j++) {
+						Entity transformEntity = entityManager_->CreateQuaternionTransformEntity(treeGenerator_->GetLeafTransform(i));
+						InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
+						Entity instanceDataEntity = entityManager_->CreateInstanceDataEntity(instanceData);
+						if (leafOffsetEntity == std::numeric_limits<Entity>::max()) {
+							leafOffsetEntity = instanceDataEntity;
 						}
+						leafCount++;
 					}
 				}
 				Entity treeTransformEntity = entityManager_->CreateQuaternionTransformEntity({});

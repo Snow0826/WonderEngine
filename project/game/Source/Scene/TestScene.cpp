@@ -14,11 +14,14 @@
 #include "Material.h"
 #include "LeafInfo.h"
 #include "InstanceData.h"
+#include "DrawMeshData.h"
+#include "CullingObjectData.h"
 #include "Texture.h"
 #include "TreeSpeciesDatabase.h"
 #include "EntityManager.h"
 #include "DebugCamera.h"
 #include "DirectionalLight.h"
+#include "Logger.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -38,6 +41,7 @@ void TestScene::OnInitialize() {
 	MeshManager *meshManager = sceneManager->GetMeshManager();
 	TextureManager *textureManager = sceneManager->GetTextureManager();
 	ModelManager *modelManager = sceneManager->GetModelManager();
+	std::ofstream *logStream = sceneManager->GetLogStream();
 
 	// ジェネレーターの初期化
 	PrimitiveGenerator primitiveGenerator{ meshManager };
@@ -58,49 +62,80 @@ void TestScene::OnInitialize() {
 	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(editLeafInfo)));
 
 	// 森の作成
-	const uint32_t kLeafPerBranch = 10;
-	TreeConfig treeConfig = MakeTreeConfig(TreeSpecies::Pine);
-	LeafInfoForCPU leafInfo = MakeLeafInfo(TreeSpecies::Pine);
-	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
-	MaterialForCPU material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
-	Entity branchMaterialEntity = entityManager->CreateMaterialEntity(material);
-	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
-	material.textureHandle = textureHandle;
-	Entity whiteMaterialEntity = entityManager->CreateMaterialEntity(material);
-	Entity leafInfoEntity = entityManager->CreateLeafInfoEntity(leafInfo);
-	const Primitive branchPrimitive = treeGenerator->Generate(treeConfig);
-	const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh", "white8x8.png");
-	Entity branchPrimitiveEntity = entityManager->CreatePrimitiveEntity(branchPrimitive);
-	Entity leafPrimitiveEntity = entityManager->CreatePrimitiveEntity(leafPrimitive);
-	Entity treeTransformEntity = entityManager->CreateQuaternionTransformEntity({});
-	Entity leafOffsetEntity = std::numeric_limits<Entity>::max();
-	uint32_t leafCount = 0;
-	uint32_t branchCount = treeGenerator->GetBranchCount();
-	for (uint32_t i = 0; i < branchCount; i++) {
-		if (!treeGenerator->IsTrunk(i)) {
-			for (uint32_t j = 0; j < kLeafPerBranch; j++) {
-				Entity transformEntity = entityManager->CreateQuaternionTransformEntity(treeGenerator->GetLeafTransform(i));
-				InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .parentTransformEntity = treeTransformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
-				Entity instanceDataEntity = entityManager->CreateInstanceDataEntity(instanceData);
-				if (leafOffsetEntity == std::numeric_limits<Entity>::max()) {
-					leafOffsetEntity = instanceDataEntity;
-				}
-				leafCount++;
+	const uint32_t kTreeSpeciesCount = 7;
+	std::array<Index<DrawMeshData>, kTreeSpeciesCount> branchPrimitiveIndices;
+	std::array<Index<LeafInfoForGPU>, kTreeSpeciesCount> leafInfoIndices;
+	std::array<std::vector<Index<TransformData>>, kTreeSpeciesCount> leafTransformIndices;
+	DrawMeshDataSystem drawMeshDataSystem{ registry, modelManager, meshManager };
+	for (size_t i = 0; i < kTreeSpeciesCount; i++) {
+		TreeConfig treeConfig = MakeTreeConfig(static_cast<TreeSpecies>(i));
+		const Primitive branchPrimitive = treeGenerator->Generate(treeConfig);
+		const auto vertices = drawMeshDataSystem.MakeVertexDataForAABB(branchPrimitive.meshName);
+		const Range vertexRange = gpuDataPools->vertexDataForAABBPool->Allocator(vertices);
+		const Index<DrawMeshData> drawMeshDataIndex = gpuDataPools->drawMeshDataPool->Allocator(drawMeshDataSystem.MakeDrawMeshData(branchPrimitive.meshName));
+		const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools->meshInfoForAABBPool->Allocator(drawMeshDataSystem.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
+		branchPrimitiveIndices[i] = drawMeshDataIndex;
+		LeafInfoForCPU leafInfo = MakeLeafInfo(static_cast<TreeSpecies>(i));
+		leafInfoIndices[i] = gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(leafInfo));
+		for (uint32_t j = 0; j < treeGenerator->GetBranchCount(); j++) {
+			for (uint32_t k = 0; k < treeGenerator->GetLeafCount(j, static_cast<TreeSpecies>(i)); k++) {
+				TransformData transformData = TransformSystem::QuaternionTransformToTransformData(treeGenerator->GetLeafTransform(j), false);
+				Index<TransformData> transformIndex = gpuDataPools->transformDataPool->Allocator(transformData);
+				leafTransformIndices[i].emplace_back(transformIndex);
 			}
 		}
+		Logger::Log(*logStream, "LeafCount: " + std::to_string(leafTransformIndices[i].size()) + "\n");
 	}
 
-	InstanceDataForCPU treeInstanceData{ .transformEntity = treeTransformEntity, .materialEntity = branchMaterialEntity };
-	Entity treeInstanceDataEntity = entityManager->CreateInstanceDataEntity(treeInstanceData);
-	CullingObjectDataConfig config{
-		.transform = {},
-		.drawMeshDataEntity = branchPrimitiveEntity,
-		.instanceDataEntity = treeInstanceDataEntity,
-		.subObjectDrawMeshDataEntity = leafPrimitiveEntity,
-		.subObjectInstanceDataEntity = leafOffsetEntity,
-		.instanceCount = leafCount
-	};
-	Entity treeEntity = entityManager->CreateTreeEntity(config);
+	uint32_t textureHandle = textureManager->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
+	MaterialForCPU material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
+	Index<MaterialForGPU> branchMaterialIndex = gpuDataPools->materialPool->Allocator(MaterialSystem::MaterialForCPUToMaterialForGPU(material));
+	textureHandle = textureManager->GetTextureReadHandle("white8x8.png");
+	material.textureHandle = textureHandle;
+	Index<MaterialForGPU> whiteMaterialIndex = gpuDataPools->materialPool->Allocator(MaterialSystem::MaterialForCPUToMaterialForGPU(material));
+	uint32_t treeCount = 0;
+	for (uint32_t i = 0; i < kTreeSpeciesCount; i++) {
+		const Primitive leafPrimitive = primitiveGenerator.CreatePlane("LeafMesh" + std::to_string(treeCount++), "white8x8.png");
+		const auto vertices = drawMeshDataSystem.MakeVertexDataForAABB(leafPrimitive.meshName);
+		const Range vertexRange = gpuDataPools->vertexDataForAABBPool->Allocator(vertices);
+		const Index<DrawMeshData> drawMeshDataIndex = gpuDataPools->drawMeshDataPool->Allocator(drawMeshDataSystem.MakeDrawMeshData(leafPrimitive.meshName));
+		const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools->meshInfoForAABBPool->Allocator(drawMeshDataSystem.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
+		QuaternionTransform treeTransform{ .translate = { (i - kTreeSpeciesCount / 2.0f) * kMinIntervalRadius, 0.0f, 0.0f } };
+		TransformData treeTransformData = TransformSystem::QuaternionTransformToTransformData(treeTransform, false);
+		Index<TransformData> treeTransformIndex = gpuDataPools->transformDataPool->Allocator(treeTransformData);
+		uint32_t leafOffsetIndex = std::numeric_limits<uint32_t>::max();
+		for (const Index<TransformData> leafTransformIndex : leafTransformIndices[i]) {
+			InstanceDataForGPU instanceDataForGPU = {
+				.transformIndex = leafTransformIndex.value,
+				.parentTransformIndex = treeTransformIndex.value,
+				.materialIndex = whiteMaterialIndex.value,
+				.leafInfoIndex = leafInfoIndices[i].value
+			};
+			Index<InstanceDataForGPU> instanceDataIndex = gpuDataPools->instanceDataPool->Allocator(instanceDataForGPU);
+			if (leafOffsetIndex == std::numeric_limits<uint32_t>::max()) {
+				leafOffsetIndex = instanceDataIndex.value;
+			}
+		}
+		InstanceDataForGPU treeInstanceDataForGPU = {
+			.transformIndex = treeTransformIndex.value,
+			.materialIndex = branchMaterialIndex.value,
+		};
+		Index<InstanceDataForGPU> treeInstanceDataIndex = gpuDataPools->instanceDataPool->Allocator(treeInstanceDataForGPU);
+		CullingObjectData cullingObjectData{
+			.transform = treeTransform,
+			.cullingMeshData = { .meshType = MeshType::kBranch, .blendMode = BlendMode::kBlendModeNone, .meshIndex = branchPrimitiveIndices[i].value },
+			.instanceIndex = treeInstanceDataIndex.value,
+			.useCulling = 1,
+			.hasSubObject = 1,
+			.cullingSubObjectData = {
+				.cullingMeshData = { .meshType = MeshType::kLeaf, .blendMode = BlendMode::kBlendModeNormal, .meshIndex = drawMeshDataIndex.value },
+				.instanceOffset = leafOffsetIndex,
+				.instanceCount = static_cast<uint32_t>(leafTransformIndices[i].size())
+			}
+		};
+		Index<CullingObjectData> cullingObjectDataIndex = gpuDataPools->cullingObjectDataPool->Allocator(cullingObjectData);
+	}
+	Logger::Log(*logStream, "TreeCount: " + std::to_string(treeCount) + "\n");
 
 	// デバッグカメラの初期化
 	debugCamera_ = std::make_unique<DebugCamera>(registry, input);

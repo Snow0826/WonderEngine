@@ -22,6 +22,7 @@
 #include "DebugCamera.h"
 #include "DirectionalLight.h"
 #include "Logger.h"
+#include <magic_enum/magic_enum.hpp>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -62,7 +63,7 @@ void TestScene::OnInitialize() {
 	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(editLeafInfo)));
 
 	// 森の作成
-	const uint32_t kTreeSpeciesCount = static_cast<uint32_t>(TreeSpecies::Count);
+	constexpr size_t kTreeSpeciesCount = magic_enum::enum_count<TreeSpecies>();
 	std::array<Index<DrawMeshData>, kTreeSpeciesCount> branchPrimitiveIndices;
 	std::array<Index<LeafInfoForGPU>, kTreeSpeciesCount> leafInfoIndices;
 	std::array<std::vector<Index<TransformData>>, kTreeSpeciesCount> leafTransformIndices;

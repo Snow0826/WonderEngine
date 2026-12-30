@@ -91,32 +91,13 @@ QuaternionTransform TreeGenerator::GetLeafTransform(uint32_t branchIndex) {
 	return leafTransform;
 }
 
-uint32_t TreeGenerator::GetLeafCount(uint32_t branchIndex, TreeSpecies species) const {
+uint32_t TreeGenerator::GetLeafCount(uint32_t branchIndex, const TreeConfig &tree) const {
 	Branch *branch = branches_[branchIndex].get();
 	if (branch->isTrunk) {
 		return 0;
 	}
 
-	bool isTip = branch->children.empty();
-	switch (species) {
-		case TreeSpecies::Zelkova:
-			return isTip ? 7 : 5;
-		case TreeSpecies::Kunugi:
-			return isTip ? 6 : 4;
-		case TreeSpecies::Konara:
-			return isTip ? 5 : 3;
-		case TreeSpecies::Beech:
-			return isTip ? 7 : 5;
-		case TreeSpecies::Cedar:
-			return isTip ? 10 : 8;
-		case TreeSpecies::Pine:
-			return isTip ? 10 : 8;
-		case TreeSpecies::Willow:
-			return isTip ? 22 : 19;
-		default:
-			break;
-	}
-	return 0;
+	return branch->children.empty() ? tree.tipLeafCount : tree.branchLeafCount;
 }
 
 void TreeGenerator::GenerateLeaves(const TreeCrown &crown, uint32_t leafCount, uint32_t randomSeed) {
@@ -496,7 +477,7 @@ void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 			int32_t treeSpeciesIndex = static_cast<int32_t>(treeConfig->species);
 			if (ImGui::Combo("TreeSpecies", &treeSpeciesIndex, "Zelkova\0Kunugi\0Konara\0Beech\0Cedar\0Pine\0Willow\0")) {
 				treeConfig->species = static_cast<TreeSpecies>(treeSpeciesIndex);
-				MakeTreeConfig(*treeConfig);
+				GetTreeConfig(*treeConfig);
 			}
 
 			if (ImGui::TreeNode("Crown")) {
@@ -528,7 +509,6 @@ void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 			ImGui::DragScalar("MaxBranches", ImGuiDataType_U32, &treeConfig->maxBranches, 1, &minValue, &maxValue);
 
 			if (ImGui::Button("Generate")) {
-				const uint32_t kLeafPerBranch = 3;
 				uint32_t textureHandle = textureManager_->GetTextureReadHandle("Bark001_1K-JPG_Color.jpg");
 				MaterialForCPU material{ .textureHandle = textureHandle, .environmentCoefficient = 0.0f };
 				Entity branchMaterialEntity = entityManager_->CreateMaterialEntity(material);
@@ -544,7 +524,7 @@ void TreeConfigInspector::Draw([[maybe_unused]] Entity entity) {
 				Entity leafOffsetEntity = std::numeric_limits<Entity>::max();
 				uint32_t leafCount = 0;
 				for (uint32_t i = 0; i < treeGenerator_->GetBranchCount(); i++) {
-					for (uint32_t j = 0; j < treeGenerator_->GetLeafCount(i, treeConfig->species); j++) {
+					for (uint32_t j = 0; j < treeGenerator_->GetLeafCount(i, *treeConfig); j++) {
 						Entity transformEntity = entityManager_->CreateQuaternionTransformEntity(treeGenerator_->GetLeafTransform(i));
 						InstanceDataForCPU instanceData{ .transformEntity = transformEntity, .materialEntity = whiteMaterialEntity, .leafInfoEntity = leafInfoEntity };
 						Entity instanceDataEntity = entityManager_->CreateInstanceDataEntity(instanceData);

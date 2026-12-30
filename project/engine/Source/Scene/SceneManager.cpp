@@ -108,7 +108,7 @@ void SceneManager::Initialize(Device *device, Input *input, Audio *audio, Render
 	Logger::Log(*logStream_, "Created GPUDataPools: " + std::to_string(timer.GetMs()) + " ms\n");
 
 	// 現在のシーンの初期化
-	currentScene_ = std::make_unique<SampleScene>();
+	currentScene_ = std::make_unique<GameScene>();
 	currentScene_->Initialize(this);
 }
 

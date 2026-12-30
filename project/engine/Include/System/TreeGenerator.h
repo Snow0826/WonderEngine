@@ -16,7 +16,6 @@ enum class TreeSpecies {
 	Cedar,		// スギ
 	Pine,		// マツ
 	Willow,		// ヤナギ
-	Count		// 樹種の数
 };
 
 /// @brief 樹冠形状

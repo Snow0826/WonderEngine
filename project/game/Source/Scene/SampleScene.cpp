@@ -54,31 +54,31 @@ void SampleScene::OnInitialize() {
 	GroundFactory::Create(*registry, primitiveGenerator, *modelManager, *textureManager, *meshManager, *gpuDataPools);
 
 	// 木の設定エンティティの追加
-	LeafInfoForCPU editLeafInfo = MakeLeafInfo(TreeSpecies::Willow);
+	LeafInfoForCPU editLeafInfo = GetLeafInfo(TreeSpecies::Willow);
 	Entity entity = registry->GenerateEntity();
 	registry->AddComponent(entity, EntityName{ .value = "EditTree" });
-	registry->AddComponent(entity, MakeTreeConfig(TreeSpecies::Willow));
+	registry->AddComponent(entity, GetTreeConfig(TreeSpecies::Willow));
 	registry->AddComponent(entity, editLeafInfo);
 	registry->AddComponent(entity, gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(editLeafInfo)));
 
 	// 森の作成
-	const uint32_t kTreeSpeciesCount = 7;
+	const uint32_t kTreeSpeciesCount = static_cast<uint32_t>(TreeSpecies::Count);
 	std::array<Index<DrawMeshData>, kTreeSpeciesCount> branchPrimitiveIndices;
 	std::array<Index<LeafInfoForGPU>, kTreeSpeciesCount> leafInfoIndices;
 	std::array<std::vector<Index<TransformData>>, kTreeSpeciesCount> leafTransformIndices;
 	DrawMeshDataSystem drawMeshDataSystem{ registry, modelManager, meshManager };
 	for (size_t i = 0; i < kTreeSpeciesCount; i++) {
-		TreeConfig treeConfig = MakeTreeConfig(static_cast<TreeSpecies>(i));
+		TreeConfig treeConfig = GetTreeConfig(static_cast<TreeSpecies>(i));
 		const Primitive branchPrimitive = treeGenerator->Generate(treeConfig);
 		const auto vertices = drawMeshDataSystem.MakeVertexDataForAABB(branchPrimitive.meshName);
 		const Range vertexRange = gpuDataPools->vertexDataForAABBPool->Allocator(vertices);
 		const Index<DrawMeshData> drawMeshDataIndex = gpuDataPools->drawMeshDataPool->Allocator(drawMeshDataSystem.MakeDrawMeshData(branchPrimitive.meshName));
 		const Index<MeshInfoForAABB> meshInfoForAABBIndex = gpuDataPools->meshInfoForAABBPool->Allocator(drawMeshDataSystem.MakeMeshInfoForAABB(vertexRange, drawMeshDataIndex.value));
 		branchPrimitiveIndices[i] = drawMeshDataIndex;
-		LeafInfoForCPU leafInfo = MakeLeafInfo(static_cast<TreeSpecies>(i));
+		LeafInfoForCPU leafInfo = GetLeafInfo(static_cast<TreeSpecies>(i));
 		leafInfoIndices[i] = gpuDataPools->leafInfoPool->Allocator(LeafInfoSystem::LeafInfoForCPUToLeafInfoForGPU(leafInfo));
 		for (uint32_t j = 0; j < treeGenerator->GetBranchCount(); j++) {
-			for (uint32_t k = 0; k < treeGenerator->GetLeafCount(j, static_cast<TreeSpecies>(i)); k++) {
+			for (uint32_t k = 0; k < treeGenerator->GetLeafCount(j, treeConfig); k++) {
 				TransformData transformData = TransformSystem::QuaternionTransformToTransformData(treeGenerator->GetLeafTransform(j), false);
 				Index<TransformData> transformIndex = gpuDataPools->transformDataPool->Allocator(transformData);
 				leafTransformIndices[i].emplace_back(transformIndex);

@@ -15,7 +15,8 @@ enum class TreeSpecies {
 	Beech,		// ブナ
 	Cedar,		// スギ
 	Pine,		// マツ
-	Willow		// ヤナギ
+	Willow,		// ヤナギ
+	Count		// 樹種の数
 };
 
 /// @brief 樹冠形状
@@ -105,6 +106,8 @@ struct TreeConfig final {
 	TreeSpecies species = TreeSpecies::Zelkova;	// 樹種
 	TreeCrown crown;	// 樹冠
 	uint32_t leafCount = 5000;	// 葉の数
+	uint32_t tipLeafCount = 0;	// 先端葉の数
+	uint32_t branchLeafCount = 0;	// 枝葉の数
 	float minRadius = 0.01f;	// 枝の最小半径
 	float gamma = 2.0f;	// 枝の半径計算のガンマ値
 	float influenceRadius = 16.0f;	// 影響半径
@@ -153,9 +156,9 @@ public:
 
 	/// @brief 葉の数の取得
 	/// @param branchIndex 枝のインデックス
-	/// @param species 樹種
+	/// @param tree 木の設定
 	/// @return 葉の数
-	uint32_t GetLeafCount(uint32_t branchIndex, TreeSpecies species) const;
+	uint32_t GetLeafCount(uint32_t branchIndex, const TreeConfig &tree) const;
 
 private:
 	PrimitiveGenerator *primitiveGenerator_ = nullptr;	// プリミティブジェネレーター

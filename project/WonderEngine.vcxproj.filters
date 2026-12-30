@@ -101,6 +101,7 @@
     <ClCompile Include="engine\Source\Component\DrawMeshData.cpp" />
     <ClCompile Include="engine\Source\System\RangeAllocator.cpp" />
     <ClCompile Include="engine\Source\Component\CullingObjectData.cpp" />
+    <ClCompile Include="engine\Source\Utilities\JsonLoader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="engine\Include\Scene\SoundHandle.h" />
@@ -220,6 +221,7 @@
     <ClInclude Include="engine\Include\System\GPUDataRangePool.h" />
     <ClInclude Include="engine\Include\System\GPUDataIndexPool.h" />
     <ClInclude Include="engine\Include\Component\CullingObjectData.h" />
+    <ClInclude Include="engine\Include\Utilities\JsonLoader.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
